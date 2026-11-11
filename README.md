@@ -1,5 +1,7 @@
 # Automated Data Scraper Bot
 
+[Visit the website and try the interactive watch desk](https://sebby1770.github.io/automated-data-scraper-bot/)
+
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/Sebby1770/automated-data-scraper-bot)
 [![CI](https://github.com/Sebby1770/automated-data-scraper-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/Sebby1770/automated-data-scraper-bot/actions/workflows/ci.yml)
 ![Version](https://img.shields.io/badge/version-0.6.0-teal)
