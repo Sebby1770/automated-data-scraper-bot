@@ -76,6 +76,25 @@ describe("watch desk exports", () => {
     expect(parsed).toHaveLength(2);
     expect(parsed[0]).toEqual({ Book: rows[0].name, Price: "24.5", Currency: "GBP", Matched: "true" });
   });
+
+  it("previews imported headlines and exports formula-like text as literal cells", () => {
+    const records = [
+      ["Housing outlook", "\t=1+2"],
+      ["   +123", "@feed"],
+      ["-1", "\r\n \u200B＝2"],
+      ['Normal, "quoted" headline', "Feed+1"],
+    ];
+    const rows = previewRows("news", defaultDraft("news"), records);
+    expect(rows.map((row) => row.match)).toEqual([true, false, false, false]);
+    const exported = parseCsv(resultsCsv("news", rows), { columns: true });
+    expect(exported.map((row) => [row.Headline, row.Feed])).toEqual([
+      ["Housing outlook", "'\t=1+2"],
+      ["'   +123", "'@feed"],
+      ["'-1", "'\r\n \u200B＝2"],
+      ['Normal, "quoted" headline', "Feed+1"],
+    ]);
+    expect(rows[0].observation).toBe(records[0][1]);
+  });
 });
 
 describe("saved watch settings", () => {

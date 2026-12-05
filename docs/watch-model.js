@@ -164,9 +164,9 @@ export function ruleValue(id, draft) {
   return Number.isFinite(number) && number >= 0 ? number : null;
 }
 
-export function previewRows(id, draft) {
+export function previewRows(id, draft, records = sources[id].rows) {
   const value = ruleValue(id, draft);
-  return sources[id].rows.map(([name, observation]) => {
+  return records.map(([name, observation]) => {
     const actual = sources[id].unit ? observation : name.toLowerCase();
     const expected = typeof value === "string" ? value.toLowerCase() : value;
     const match =
@@ -276,9 +276,17 @@ export function restoreState(raw) {
   return state;
 }
 
+function csvCell(value) {
+  // A quoted CSV field can still be evaluated as a formula by a spreadsheet.
+  const formulaPrefix = /^[\s\p{Cc}\p{Cf}]*[=+@＝＋＠－-]/u;
+  const text = typeof value === "string" && formulaPrefix.test(value)
+    ? "'" + value
+    : String(value);
+  return '"' + text.replaceAll('"', '""') + '"';
+}
+
 export function resultsCsv(id, rows) {
   const source = sources[id];
-  const escape = (value) => '"' + String(value).replaceAll('"', '""') + '"';
   const data = [
     [source.columns[0], source.columns[1], "Currency", "Matched"],
     ...rows.map((row) => [
@@ -288,5 +296,5 @@ export function resultsCsv(id, rows) {
       row.match,
     ]),
   ];
-  return data.map((row) => row.map(escape).join(",")).join("\r\n") + "\r\n";
+  return data.map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }

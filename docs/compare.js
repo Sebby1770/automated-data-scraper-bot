@@ -1,10 +1,10 @@
 import { describeRule, previewRows, ruleValue } from "./watch-model.js";
 
-// Both previews evaluate the same ordered sample for this source.
-export function compareRules(source, baseline, draft) {
+// Evaluate both rules on the current records, including duplicate names.
+export function compareRules(source, baseline, draft, records) {
   if (ruleValue(source, draft) === null) return null;
-  const before = previewRows(source, baseline);
-  const after = previewRows(source, draft);
+  const before = previewRows(source, baseline, records);
+  const after = previewRows(source, draft, records);
   const result = { gained: [], lost: [], retained: 0 };
   after.forEach(({ name, match }, index) => {
     if (before[index].match === match) {
@@ -29,7 +29,7 @@ export function createRuleComparison(root) {
         <div><dt>Lost</dt><dd data-count="lost">0</dd></div>
         <div><dt>Still match</dt><dd data-count="retained">0</dd></div>
       </dl>
-      <ul class="compare-changes" aria-label="Changed sample readings" hidden></ul>
+      <ul class="compare-changes" aria-label="Changed readings" hidden></ul>
       <p class="compare-error" hidden>Enter a valid rule to compare its matches.</p>
     </div>`;
   const button = root.querySelector(".compare-action");
@@ -40,10 +40,12 @@ export function createRuleComparison(root) {
   const baselines = new Map();
   let currentSource;
   let currentDraft;
+  let currentRecords;
 
-  function update(source, draft) {
+  function update(source, draft, records) {
     currentSource = source;
     currentDraft = draft;
+    currentRecords = records;
     const baseline = baselines.get(source);
     const valid = ruleValue(source, draft) !== null;
     button.disabled = !baseline && !valid;
@@ -56,7 +58,7 @@ export function createRuleComparison(root) {
     changes.hidden = true;
     if (metrics.hidden) return;
 
-    const { gained, lost, retained } = compareRules(source, baseline, draft);
+    const { gained, lost, retained } = compareRules(source, baseline, draft, records);
     metrics.querySelector('[data-count="gained"]').textContent = gained.length;
     metrics.querySelector('[data-count="lost"]').textContent = lost.length;
     metrics.querySelector('[data-count="retained"]').textContent = retained;
@@ -82,7 +84,7 @@ export function createRuleComparison(root) {
       // The form mutates its draft on input, so pin the comparison values by copy.
       baselines.set(currentSource, { operator: currentDraft.operator, value: currentDraft.value });
     }
-    update(currentSource, currentDraft);
+    update(currentSource, currentDraft, currentRecords);
   });
   return update;
 }

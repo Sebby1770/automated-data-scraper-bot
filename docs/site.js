@@ -15,6 +15,7 @@ import {
   resultsCsv,
 } from "./watch-model.js";
 import { createRuleComparison } from "./compare.js";
+import { createReadingInput } from "./reading-input.js";
 
 const byId = (id) => document.getElementById(id);
 const storageKey = "scraper-bot.watch-desk.v1";
@@ -28,6 +29,13 @@ const state = restoreState(savedState);
 const updateComparison = createRuleComparison(byId("rule-compare"));
 let generatedYaml = "";
 let visibleRows = [];
+const pageSize = 12;
+let page = 0;
+const readingInput = createReadingInput(byId("import-details"), () => {
+  page = 0;
+  render();
+  byId("action-status").textContent = "";
+});
 
 function save() {
   try {
@@ -49,6 +57,20 @@ function formattedValue(source, value) {
 function renderReadings(source, rows, value) {
   const matching = rows.filter((row) => row.match);
   visibleRows = byId("matches-only").checked ? matching : rows;
+  const imported = Boolean(readingInput.rows());
+  const pages = Math.ceil(visibleRows.length / pageSize);
+  page = Math.min(page, Math.max(0, pages - 1));
+  const start = page * pageSize;
+  const pageRows = visibleRows.slice(start, start + pageSize);
+  byId("reading-pages").hidden = pages <= 1;
+  byId("page-indicator").textContent = pages ? "Page " + (page + 1) + " of " + pages : "";
+  byId("previous-page").disabled = page === 0;
+  byId("next-page").disabled = page + 1 >= pages;
+  byId("row-count").textContent = pages > 1
+    ? "Showing " + (start + 1) + "–" + (start + pageRows.length) + " of " + visibleRows.length
+    : imported ? "Imported records" : "Sample records";
+  byId("dataset-label").textContent = imported ? "Your CSV readings" : "Sample readings";
+  byId("hero-label").textContent = imported ? "CSV alert preview" : "Sample alert";
   byId("summary").textContent =
     value === null
       ? "Waiting for a rule"
@@ -58,18 +80,21 @@ function renderReadings(source, rows, value) {
     state.drafts[state.active],
   );
   byId("export-csv").disabled = !visibleRows.length || value === null;
-  byId("match-strip").replaceChildren(...rows.map((row) => {
+  const strip = byId("match-strip");
+  strip.classList.toggle("aggregate", rows.length > 24);
+  strip.style.setProperty("--match-percent", (100 * matching.length / rows.length) + "%");
+  strip.replaceChildren(...(rows.length > 24 ? [] : rows).map((row) => {
     const segment = document.createElement("span");
     segment.classList.toggle("matched", row.match);
     return segment;
   }));
   const scale =
     Math.max(
-      ...source.rows.map((row) => Number(row[1]) || 0),
+      ...rows.map((row) => Number(row.observation) || 0),
       Number(value) || 0,
       1,
-    ) * 1.1;
-  const elements = visibleRows.map((row) => {
+    );
+  const elements = pageRows.map((row) => {
     const tr = document.createElement("tr");
     tr.classList.toggle("is-match", row.match);
     const title = document.createElement("th");
@@ -85,11 +110,11 @@ function renderReadings(source, rows, value) {
       track.className = "value-track";
       track.setAttribute("aria-hidden", "true");
       const fill = document.createElement("span");
-      fill.style.width = (row.observation / scale) * 100 + "%";
+      fill.style.width = (row.observation / scale / 1.1) * 100 + "%";
       track.append(fill);
       if (value !== null) {
         const marker = document.createElement("i");
-        marker.style.left = (value / scale) * 100 + "%";
+        marker.style.left = (value / scale / 1.1) * 100 + "%";
         track.append(marker);
       }
       observation.append(track);
@@ -124,7 +149,7 @@ function renderReadings(source, rows, value) {
       (matching.length > 1
         ? " · " +
           (matching.length - 1) +
-          " more sample match" +
+          " more match" +
           (matching.length > 2 ? "es" : "")
         : "")
     : "Adjust the rule to see an example notification.";
@@ -163,6 +188,7 @@ function renderSetup() {
 function render() {
   const source = sources[state.active];
   const draft = state.drafts[state.active];
+  const records = readingInput.rows() ?? source.rows;
   const value = ruleValue(state.active, draft);
   const valid = value !== null;
   byId("rule-value").setAttribute("aria-invalid", String(!valid));
@@ -176,6 +202,7 @@ function render() {
   const maximum = Math.max(
     state.active === "quotes" ? 400 : 60,
     Number(value) || 0,
+    ...(source.unit ? records.map(([, observation]) => observation) : []),
   );
   slider.max = maximum;
   slider.value = valid && source.unit ? value : 0;
@@ -202,8 +229,8 @@ function render() {
       destinations[draft.destination].label +
       " alerts, add the environment variables shown in “Review configuration” to your local .env file."
     : "";
-  renderReadings(source, previewRows(state.active, draft), value);
-  updateComparison(state.active, draft);
+  renderReadings(source, previewRows(state.active, draft, records), value);
+  updateComparison(state.active, draft, records);
   generatedYaml = valid ? toYaml(createConfig(state.active, draft)) + "\n" : "";
   byId("config-preview").textContent =
     generatedYaml || "Enter a valid rule value to generate your configuration.";
@@ -212,6 +239,8 @@ function render() {
 
 function chooseSource(id) {
   state.active = id;
+  page = 0;
+  readingInput.select(id);
   const source = sources[id];
   const draft = state.drafts[id];
   document.querySelector('input[name="channel"][value="' + id + '"]').checked =
@@ -302,18 +331,29 @@ for (const [id, property] of [
 ]) {
   byId(id).addEventListener("input", (event) => {
     state.drafts[state.active][property] = event.target.value;
+    if (property === "value" || property === "operator") page = 0;
     byId("action-status").textContent = "";
     render();
     save();
   });
 }
 byId("threshold-range").addEventListener("input", (event) => {
+  page = 0;
   state.drafts[state.active].value = event.target.value;
   byId("rule-value").value = event.target.value;
   render();
   save();
 });
-byId("matches-only").addEventListener("change", render);
+byId("matches-only").addEventListener("change", () => {
+  page = 0;
+  render();
+});
+for (const [id, step] of [["previous-page", -1], ["next-page", 1]]) {
+  byId(id).addEventListener("click", () => {
+    page += step;
+    render();
+  });
+}
 byId("reset").addEventListener("click", () => {
   state.drafts[state.active] = defaultDraft(state.active);
   byId("matches-only").checked = false;
@@ -331,11 +371,16 @@ byId("download").addEventListener("click", () => {
 byId("export-csv").addEventListener("click", () => {
   download(
     resultsCsv(state.active, visibleRows),
-    state.active + "-sample-readings.csv",
+    state.active + (readingInput.rows() ? "-imported-readings.csv" : "-sample-readings.csv"),
     "text/csv;charset=utf-8",
   );
   byId("action-status").textContent =
-    visibleRows.length + " sample readings exported.";
+    visibleRows.length + (visibleRows.length === 1 ? " reading exported." : " readings exported.");
+});
+byId("csv-example").addEventListener("click", () => {
+  const id = state.active;
+  const rows = previewRows(id, defaultDraft(id));
+  download(resultsCsv(id, rows), id + "-example.csv", "text/csv;charset=utf-8");
 });
 byId("copy-config").addEventListener("click", () =>
   copyText(byId("config-preview"), byId("copy-config")),

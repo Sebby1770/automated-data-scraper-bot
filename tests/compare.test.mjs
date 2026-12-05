@@ -26,4 +26,16 @@ describe("rule comparison", () => {
       gained: [], lost: ["Field Notes", "Crossing Lines"], retained: 0,
     });
   });
+
+  it("re-evaluates the pin and edited rule on the same imported rows, including repeated titles", () => {
+    const baseline = defaultDraft("books");
+    const draft = { ...baseline, operator: ">=" };
+    const records = [["Duplicate", 42], ["Equal", 35], ["Duplicate", 2.75]];
+    expect(compareRules("books", baseline, draft, records)).toEqual({
+      gained: ["Duplicate"], lost: ["Duplicate"], retained: 1,
+    });
+    expect(compareRules("books", baseline, draft, [])).toEqual({
+      gained: [], lost: [], retained: 0,
+    });
+  });
 });
