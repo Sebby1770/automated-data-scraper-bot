@@ -14,6 +14,7 @@ import {
   restoreState,
   resultsCsv,
 } from "./watch-model.js";
+import { createRuleComparison } from "./compare.js";
 
 const byId = (id) => document.getElementById(id);
 const storageKey = "scraper-bot.watch-desk.v1";
@@ -24,6 +25,7 @@ try {
   /* Storage may be unavailable in private sessions. */
 }
 const state = restoreState(savedState);
+const updateComparison = createRuleComparison(byId("rule-compare"));
 let generatedYaml = "";
 let visibleRows = [];
 
@@ -56,6 +58,11 @@ function renderReadings(source, rows, value) {
     state.drafts[state.active],
   );
   byId("export-csv").disabled = !visibleRows.length || value === null;
+  byId("match-strip").replaceChildren(...rows.map((row) => {
+    const segment = document.createElement("span");
+    segment.classList.toggle("matched", row.match);
+    return segment;
+  }));
   const scale =
     Math.max(
       ...source.rows.map((row) => Number(row[1]) || 0),
@@ -125,6 +132,7 @@ function renderReadings(source, rows, value) {
     "has-match",
     Boolean(first),
   );
+  byId("hero-message").textContent = byId("alert-message").textContent;
 }
 
 function renderSetup() {
@@ -146,13 +154,7 @@ function renderSetup() {
     dashboard:
       "Open the local dashboard to manage sources, inspect results and test rules.",
   };
-  byId("commands").textContent = [
-    "git clone https://github.com/Sebby1770/automated-data-scraper-bot.git",
-    "cd automated-data-scraper-bot",
-    "npm ci",
-    "# Save your download as config.yml in this folder",
-    commands[mode],
-  ].join("\n");
+  byId("commands").textContent = commands[mode];
   byId("terminal-note").textContent = notes[mode];
   byId("setup-description").textContent = descriptions[mode];
   byId("copy").textContent = "Copy commands";
@@ -201,6 +203,7 @@ function render() {
       " alerts, add the environment variables shown in “Review configuration” to your local .env file."
     : "";
   renderReadings(source, previewRows(state.active, draft), value);
+  updateComparison(state.active, draft);
   generatedYaml = valid ? toYaml(createConfig(state.active, draft)) + "\n" : "";
   byId("config-preview").textContent =
     generatedYaml || "Enter a valid rule value to generate your configuration.";
@@ -340,6 +343,9 @@ byId("copy-config").addEventListener("click", () =>
 byId("copy").addEventListener("click", () =>
   copyText(byId("commands"), byId("copy")),
 );
+byId("copy-install").addEventListener("click", () =>
+  copyText(byId("install-commands"), byId("copy-install")),
+);
 document
   .querySelectorAll('input[name="run-mode"]')
   .forEach((radio) => radio.addEventListener("change", renderSetup));
@@ -349,3 +355,5 @@ renderSetup();
 byId("console").hidden = false;
 byId("copy").hidden = false;
 byId("run-modes").hidden = false;
+byId("copy-install").hidden = false;
+byId("hero-reading").hidden = false;

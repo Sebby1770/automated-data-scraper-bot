@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f6f5ee" />
+    <meta name="theme-color" content="#131715" />
     <meta
       name="description"
       content="Build a watch for prices, headlines and market quotes. Preview alert rules, choose notifications and download a ready-to-run Scraper Bot configuration."
@@ -12,7 +12,7 @@
       rel="canonical"
       href="https://sebby1770.github.io/automated-data-scraper-bot/"
     />
-    <meta property="og:title" content="Scraper Bot — The web, on watch." />
+    <meta property="og:title" content="Scraper Bot — Watch desk" />
     <meta
       property="og:description"
       content="Tune your rule. Preview the alert. Take your configuration home."
@@ -24,13 +24,13 @@
     />
     <meta
       property="og:image"
-      content="https://sebby1770.github.io/automated-data-scraper-bot/assets/signal-monitor.webp"
+      content="https://sebby1770.github.io/automated-data-scraper-bot/assets/watch-console.webp"
     />
     <meta
       property="og:image:alt"
-      content="Ivory field monitor with a green signal trace and orange tuning dial"
+      content="Orange oscilloscope with a luminous green waveform"
     />
-    <title>Scraper Bot — The web, on watch.</title>
+    <title>Scraper Bot — Watch desk</title>
     <link rel="icon" href="./assets/mark.png" type="image/png" />
     <link
       rel="preload"
@@ -51,46 +51,39 @@
           Bot</a
         >
         <nav aria-label="Main navigation">
-          <a href="#watch-desk">Watch desk</a><a href="#setup">Quick start</a
+          <a href="#watch-desk">Watch desk</a><a href="#setup">Setup</a
           ><a
             class="repo"
             href="https://github.com/Sebby1770/automated-data-scraper-bot"
-            >View on GitHub</a
+            >GitHub</a
           >
         </nav>
       </div>
     </header>
     <main id="main">
-      <section class="hero wrap" aria-labelledby="headline">
-        <div class="intro">
-          <p class="eyebrow">
-            <span class="dash" aria-hidden="true"></span> Open-source data
-            monitor
-          </p>
-          <h1 id="headline">The web,<br /><span>on watch.</span></h1>
-          <p class="lead">
-            Follow the prices, headlines and market quotes you care about. Let a
-            rule decide when it’s time to hear about them.
-          </p>
-          <div class="hero-actions">
-            <a class="button primary" href="#watch-desk">Build a watch</a
-            ><a class="text-link" href="#setup">See how to run it</a>
+      <section class="hero" aria-labelledby="headline">
+        <div class="hero-inner wrap">
+          <div class="intro">
+            <p class="eyebrow"><span class="signal-light" aria-hidden="true"></span> Open-source web monitor</p>
+            <h1 id="headline">Catch the<br /><em>signal.</em></h1>
+            <p class="lead">Turn a price, headline or market move into an alert. Tune your rule on sample data, then take it to your own machine.</p>
+            <div class="hero-actions">
+              <a class="button primary" href="#watch-desk">Open watch desk</a>
+              <a class="text-link" href="#setup">Quick start</a>
+            </div>
           </div>
-          <p class="hero-note">Try it here. Run it on your own machine.</p>
+          <figure class="instrument">
+            <div class="instrument-image">
+              <img src="./assets/watch-console.webp" width="1200" height="800"
+                alt="Orange field oscilloscope displaying a green waveform." fetchpriority="high" />
+            </div>
+            <figcaption id="hero-reading" hidden>
+              <span class="sample-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+              <div><span class="mono">Sample alert</span><strong id="hero-message"></strong></div>
+              <a href="#watch-desk">Tune rule</a>
+            </figcaption>
+          </figure>
         </div>
-        <figure class="instrument">
-          <img
-            src="./assets/signal-monitor.webp"
-            width="1200"
-            height="800"
-            alt="Illustrated field monitor with a green signal trace and an orange tuning dial."
-            fetchpriority="high"
-          />
-          <figcaption>
-            Field monitor <span class="caption-rule"></span> Concept
-            illustration
-          </figcaption>
-        </figure>
       </section>
 
       <section
@@ -101,12 +94,10 @@
         <div class="wrap">
           <div class="section-head">
             <div>
-              <p class="eyebrow">Configure &amp; preview</p>
-              <h2 id="desk-title">Your watch desk.</h2>
+              <h2 id="desk-title">The watch desk<span class="period">.</span></h2>
             </div>
             <p>
-              Try a rule against sample readings. Export your settings to start
-              watching the selected source with the bot.
+              Choose a source, tune a rule and see which sample readings trigger an alert.
             </p>
           </div>
           <noscript
@@ -120,35 +111,24 @@
             </p></noscript
           >
           <div class="console" id="console" hidden>
-            <div class="console-toolbar">
-              <fieldset class="channels">
-                <legend class="sr-only">Sample source</legend>
-                <label
-                  ><input
-                    type="radio"
-                    name="channel"
-                    value="books"
-                    checked
-                  /><span>Book prices</span></label
-                >
-                <label
-                  ><input type="radio" name="channel" value="news" /><span
-                    >Housing feed</span
-                  ></label
-                >
-                <label
-                  ><input type="radio" name="channel" value="quotes" /><span
-                    >Stock quotes</span
-                  ></label
-                >
-              </fieldset>
-              <button id="reset" class="text-button" type="button">
-                Reset this watch
-              </button>
-            </div>
+            <fieldset class="channels">
+              <legend class="sr-only">Sample source</legend>
+              <label><input type="radio" name="channel" value="books" checked />
+                <span class="channel"><span class="channel-icon books-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <span class="channel-text"><small>HTML catalog</small><strong>Book prices</strong></span>
+                  <span class="channel-state" aria-hidden="true"></span></span></label>
+              <label><input type="radio" name="channel" value="news" />
+                <span class="channel"><span class="channel-icon news-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <span class="channel-text"><small>RSS feed</small><strong>Housing feed</strong></span>
+                  <span class="channel-state" aria-hidden="true"></span></span></label>
+              <label><input type="radio" name="channel" value="quotes" />
+                <span class="channel"><span class="channel-icon quotes-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <span class="channel-text"><small>Market data</small><strong>Stock quotes</strong></span>
+                  <span class="channel-state" aria-hidden="true"></span></span></label>
+            </fieldset>
             <div class="console-body">
               <div class="controls">
-                <p class="mono subhead" id="source-kind">HTML source</p>
+                <div class="control-tools"><p class="mono subhead" id="source-kind">HTML source</p><button id="reset" class="text-button" type="button">Reset this watch</button></div>
                 <h3 id="rule-title">Flag a book price</h3>
                 <form id="rule-form">
                   <div class="form-field">
@@ -227,6 +207,7 @@
                   >
                 </div>
                 <p id="rule-summary" class="rule-summary"></p>
+                <div id="match-strip" class="match-strip" aria-hidden="true"></div>
                 <div class="table-wrap">
                   <table>
                     <caption class="sr-only">
@@ -243,7 +224,7 @@
                   </table>
                 </div>
                 <div class="reading-footer">
-                  <span class="sample-note">Illustrative data</span
+                  <span class="sample-note">Sample records</span
                   ><button id="export-csv" class="text-button" type="button">
                     Export readings as CSV
                   </button>
@@ -259,6 +240,7 @@
                   <p id="alert-message"></p>
                   <p id="alert-rule"></p>
                 </section>
+                <section id="rule-compare" class="rule-compare" aria-label="Rule comparison"></section>
                 <div class="source-link">
                   <span>Configured source</span
                   ><a id="source-link" href="https://books.toscrape.com/"
@@ -269,7 +251,7 @@
             </div>
             <div class="config-footer">
               <div>
-                <p class="mono subhead">Take your watch with you</p>
+                <p class="mono subhead">Export configuration</p>
                 <p id="export-summary">One source. One rule. Ready to run.</p>
               </div>
               <div class="export-actions">
@@ -319,15 +301,9 @@
 
       <section class="setup wrap" id="setup" aria-labelledby="setup-title">
         <div class="setup-text">
-          <p class="eyebrow">
-            <span class="dash" aria-hidden="true"></span> From preview to
-            running
-          </p>
-          <h2 id="setup-title">Make it<br /> your daily watch.</h2>
+          <h2 id="setup-title">Run your watch<span class="period">.</span></h2>
           <p>
-            Install Node.js 20 or later and Git. Clone the project, install its
-            dependencies, then put your downloaded <code>config.yml</code> in
-            the project folder.
+            With Git and Node.js 22.12 or later installed, clone the project and install its dependencies. Save your downloaded <code>config.yml</code> in the project folder before starting the bot.
           </p>
           <p id="setup-description">
             Test your configuration with a dry run to inspect matches before
@@ -341,8 +317,14 @@
           >
         </div>
         <div class="terminal">
+          <div class="install-block">
+            <div class="terminal-bar"><span class="mono">Install project</span><button id="copy-install" type="button" hidden>Copy install commands</button></div>
+            <pre tabindex="0" aria-label="Installation commands"><code id="install-commands">git clone https://github.com/Sebby1770/automated-data-scraper-bot.git
+cd automated-data-scraper-bot
+npm ci</code></pre>
+          </div>
           <div class="terminal-bar">
-            <span class="mono">Local setup</span
+            <span class="mono">Run from project folder</span
             ><button id="copy" type="button" hidden>Copy commands</button>
           </div>
           <fieldset class="run-modes" id="run-modes" hidden>
@@ -366,11 +348,7 @@
           <pre
             tabindex="0"
             aria-label="Local setup commands"
-          ><code id="commands">git clone https://github.com/Sebby1770/automated-data-scraper-bot.git
-cd automated-data-scraper-bot
-npm ci
-# Save your download as config.yml in this folder
-npm run scrape:once -- --config config.yml --dry-run</code></pre>
+          ><code id="commands">npm run scrape:once -- --config config.yml --dry-run</code></pre>
           <p class="terminal-note" id="terminal-note">
             Dry runs report matches in the terminal.
           </p>
@@ -378,7 +356,7 @@ npm run scrape:once -- --config config.yml --dry-run</code></pre>
       </section>
 
       <section class="questions wrap" aria-labelledby="questions-title">
-        <h2 id="questions-title">Before you start.</h2>
+        <h2 id="questions-title">Field notes<span class="period">.</span></h2>
         <div class="question-list">
           <details>
             <summary>Does this website run my scraper?</summary>
