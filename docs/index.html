@@ -6,16 +6,29 @@
     <meta name="theme-color" content="#f6f5ee" />
     <meta
       name="description"
-      content="Watch public pages, feeds and market quotes with Scraper Bot. Try an alert rule on sample data and download a configuration for your own bot."
+      content="Build a watch for prices, headlines and market quotes. Preview alert rules, choose notifications and download a ready-to-run Scraper Bot configuration."
+    />
+    <link
+      rel="canonical"
+      href="https://sebby1770.github.io/automated-data-scraper-bot/"
     />
     <meta property="og:title" content="Scraper Bot — The web, on watch." />
     <meta
       property="og:description"
-      content="An open-source data monitor. Try the watch desk and take your rule home."
+      content="Tune your rule. Preview the alert. Take your configuration home."
+    />
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:url"
+      content="https://sebby1770.github.io/automated-data-scraper-bot/"
     />
     <meta
       property="og:image"
       content="https://sebby1770.github.io/automated-data-scraper-bot/assets/signal-monitor.webp"
+    />
+    <meta
+      property="og:image:alt"
+      content="Ivory field monitor with a green signal trace and orange tuning dial"
     />
     <title>Scraper Bot — The web, on watch.</title>
     <link rel="icon" href="./assets/mark.png" type="image/png" />
@@ -27,7 +40,7 @@
       crossorigin
     />
     <link rel="stylesheet" href="./site.css" />
-    <script src="./site.js" defer></script>
+    <script type="module" src="./site.js"></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -42,7 +55,7 @@
           ><a
             class="repo"
             href="https://github.com/Sebby1770/automated-data-scraper-bot"
-            >GitHub <span aria-hidden="true">↗</span></a
+            >View on GitHub</a
           >
         </nav>
       </div>
@@ -51,16 +64,19 @@
       <section class="hero wrap" aria-labelledby="headline">
         <div class="intro">
           <p class="eyebrow">
-            <span class="dash"></span> Open-source data monitor
+            <span class="dash" aria-hidden="true"></span> Open-source data
+            monitor
           </p>
           <h1 id="headline">The web,<br /><span>on watch.</span></h1>
           <p class="lead">
-            Track prices, headlines and market quotes. Set a rule and get an
-            alert when a public source matches it.
+            Follow the prices, headlines and market quotes you care about. Let a
+            rule decide when it’s time to hear about them.
           </p>
-          <a class="button primary" href="#watch-desk"
-            >Try the watch desk <span aria-hidden="true">↓</span></a
-          >
+          <div class="hero-actions">
+            <a class="button primary" href="#watch-desk">Build a watch</a
+            ><a class="text-link" href="#setup">See how to run it</a>
+          </div>
+          <p class="hero-note">Try it here. Run it on your own machine.</p>
         </div>
         <figure class="instrument">
           <img
@@ -71,8 +87,8 @@
             fetchpriority="high"
           />
           <figcaption>
-            <span class="cross" aria-hidden="true">+</span> Field monitor
-            <span class="caption-rule"></span> Concept illustration
+            Field monitor <span class="caption-rule"></span> Concept
+            illustration
           </figcaption>
         </figure>
       </section>
@@ -85,116 +101,320 @@
         <div class="wrap">
           <div class="section-head">
             <div>
-              <p class="eyebrow">
-                <span class="status-light"></span> Interactive demo
-              </p>
-              <h2 id="desk-title">Watch desk</h2>
+              <p class="eyebrow">Configure &amp; preview</p>
+              <h2 id="desk-title">Your watch desk.</h2>
             </div>
             <p>
-              Choose a source and tune its alert rule. The readings below are
-              sample data.
+              Try a rule against sample readings. Export your settings to start
+              watching the selected source with the bot.
             </p>
           </div>
           <noscript
             ><p>
-              This demo uses JavaScript. You can still follow the quick start
-              below.
+              The watch desk needs JavaScript. The
+              <a
+                href="https://github.com/Sebby1770/automated-data-scraper-bot#quick-start"
+                >project’s quick-start guide</a
+              >
+              includes a ready-made configuration.
             </p></noscript
           >
           <div class="console" id="console" hidden>
-            <fieldset class="channels">
-              <legend class="sr-only">Sample source</legend>
-              <label
-                ><input
-                  type="radio"
-                  name="channel"
-                  value="books"
-                  checked
-                /><span>Book prices</span></label
-              >
-              <label
-                ><input type="radio" name="channel" value="news" /><span
-                  >Housing feed</span
-                ></label
-              >
-              <label
-                ><input type="radio" name="channel" value="quotes" /><span
-                  >Stock quotes</span
-                ></label
-              >
-            </fieldset>
+            <div class="console-toolbar">
+              <fieldset class="channels">
+                <legend class="sr-only">Sample source</legend>
+                <label
+                  ><input
+                    type="radio"
+                    name="channel"
+                    value="books"
+                    checked
+                  /><span>Book prices</span></label
+                >
+                <label
+                  ><input type="radio" name="channel" value="news" /><span
+                    >Housing feed</span
+                  ></label
+                >
+                <label
+                  ><input type="radio" name="channel" value="quotes" /><span
+                    >Stock quotes</span
+                  ></label
+                >
+              </fieldset>
+              <button id="reset" class="text-button" type="button">
+                Reset this watch
+              </button>
+            </div>
             <div class="console-body">
               <div class="controls">
-                <p class="mono subhead">Alert rule</p>
-                <h3 id="rule-title"></h3>
+                <p class="mono subhead" id="source-kind">HTML source</p>
+                <h3 id="rule-title">Flag a book price</h3>
                 <form id="rule-form">
-                  <label for="rule-value" id="rule-label"></label>
-                  <div class="rule-field">
-                    <span id="unit" aria-hidden="true"></span
-                    ><input id="rule-value" required autocomplete="off" />
+                  <div class="form-field">
+                    <label for="operator" id="operator-label">Price is</label>
+                    <div class="select-wrap">
+                      <select id="operator"></select>
+                    </div>
                   </div>
-                  <p id="rule-error" class="error" role="status"></p>
-                  <button class="download" id="download" type="button">
-                    Download config <span aria-hidden="true">↓</span>
-                  </button>
+                  <div class="form-field">
+                    <label for="rule-value" id="rule-label"
+                      >Threshold (GBP)</label
+                    >
+                    <div class="rule-field">
+                      <span id="unit" aria-hidden="true"></span
+                      ><input
+                        id="rule-value"
+                        required
+                        autocomplete="off"
+                        maxlength="300"
+                        aria-describedby="rule-error"
+                      />
+                    </div>
+                    <p id="rule-error" class="error" role="status"></p>
+                  </div>
+                  <div id="range-field">
+                    <label class="sr-only" for="threshold-range"
+                      >Adjust the threshold</label
+                    ><input
+                      id="threshold-range"
+                      type="range"
+                      min="0"
+                      max="60"
+                      step="0.01"
+                    />
+                    <div class="range-labels" aria-hidden="true">
+                      <span id="range-min">£0</span
+                      ><span id="range-max">£60</span>
+                    </div>
+                  </div>
+                  <div class="form-field">
+                    <label for="interval">Check every</label>
+                    <div class="select-wrap">
+                      <select id="interval">
+                        <option value="300">5 minutes</option>
+                        <option value="600" selected>10 minutes</option>
+                        <option value="1800">30 minutes</option>
+                        <option value="3600">1 hour</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="form-field">
+                    <label for="destination">Send alerts to</label>
+                    <div class="select-wrap">
+                      <select id="destination">
+                        <option value="console">Terminal</option>
+                        <option value="discord">Discord</option>
+                        <option value="telegram">Telegram</option>
+                        <option value="slack">Slack</option>
+                      </select>
+                    </div>
+                  </div>
+                  <p class="save-note" id="save-status" role="status">
+                    Settings stay on this device.
+                  </p>
                 </form>
               </div>
               <div class="readout">
                 <div class="readout-head">
-                  <p class="mono subhead">Sample readings</p>
-                  <span id="summary" role="status" aria-live="polite"></span>
+                  <div>
+                    <p class="mono subhead">Sample readings</p>
+                    <p id="summary" role="status" aria-live="polite"></p>
+                  </div>
+                  <label class="filter"
+                    ><input id="matches-only" type="checkbox" />Matches
+                    only</label
+                  >
                 </div>
-                <table>
-                  <caption class="sr-only">
-                    Sample records and alert matches
-                  </caption>
-                  <thead>
-                    <tr>
-                      <th scope="col" id="col-name">Item</th>
-                      <th scope="col" id="col-value">Price</th>
-                      <th scope="col">Result</th>
-                    </tr>
-                  </thead>
-                  <tbody id="readings"></tbody>
-                </table>
+                <p id="rule-summary" class="rule-summary"></p>
+                <div class="table-wrap">
+                  <table>
+                    <caption class="sr-only">
+                      Sample records and alert matches
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th scope="col" id="col-name">Book</th>
+                        <th scope="col" id="col-value">Price</th>
+                        <th scope="col">Result</th>
+                      </tr>
+                    </thead>
+                    <tbody id="readings"></tbody>
+                  </table>
+                </div>
+                <div class="reading-footer">
+                  <span class="sample-note">Illustrative data</span
+                  ><button id="export-csv" class="text-button" type="button">
+                    Export readings as CSV
+                  </button>
+                </div>
+                <section
+                  class="alert-preview"
+                  aria-label="Example notification"
+                >
+                  <div class="alert-top">
+                    <p class="mono subhead">Alert preview</p>
+                    <span id="alert-channel">Terminal</span>
+                  </div>
+                  <p id="alert-message"></p>
+                  <p id="alert-rule"></p>
+                </section>
+                <div class="source-link">
+                  <span>Configured source</span
+                  ><a id="source-link" href="https://books.toscrape.com/"
+                    >Travel books</a
+                  >
+                </div>
               </div>
             </div>
+            <div class="config-footer">
+              <div>
+                <p class="mono subhead">Take your watch with you</p>
+                <p id="export-summary">One source. One rule. Ready to run.</p>
+              </div>
+              <div class="export-actions">
+                <button id="copy-config" class="button secondary" type="button">
+                  Copy YAML</button
+                ><button id="download" class="button accent" type="button">
+                  Download config.yml
+                </button>
+              </div>
+            </div>
+            <details class="config-details" id="config-details">
+              <summary>Review configuration</summary>
+              <div class="config-content">
+                <pre
+                  tabindex="0"
+                  aria-label="Generated YAML configuration"
+                ><code id="config-preview"></code></pre>
+                <div class="config-help">
+                  <h3>Use this configuration</h3>
+                  <p>
+                    Save it as <code>config.yml</code> in your project folder.
+                    The file includes the source, rule, interval and destination
+                    shown above.
+                  </p>
+                  <p id="credential-note">
+                    Terminal alerts appear where you run the bot.
+                  </p>
+                  <pre
+                    id="environment"
+                    hidden
+                    tabindex="0"
+                    aria-label="Environment variable names"
+                  ><code id="environment-values"></code></pre>
+                  <a class="text-link" href="#setup">Continue to setup</a>
+                </div>
+              </div>
+            </details>
+            <p
+              class="action-feedback"
+              id="action-status"
+              role="status"
+              aria-live="polite"
+            ></p>
           </div>
         </div>
       </section>
 
       <section class="setup wrap" id="setup" aria-labelledby="setup-title">
         <div class="setup-text">
-          <p class="eyebrow"><span class="dash"></span> Quick start</p>
-          <h2 id="setup-title">Run your own watch.</h2>
-          <p>
-            Start with Node.js 20 or later and Git. These commands run one dry
-            scrape using the repository’s example sources.
+          <p class="eyebrow">
+            <span class="dash" aria-hidden="true"></span> From preview to
+            running
           </p>
+          <h2 id="setup-title">Make it<br /> your daily watch.</h2>
           <p>
-            To use a rule from the watch desk, save its download as
-            <code>config.yml</code> in the project folder and run the last
-            command again.
+            Install Node.js 20 or later and Git. Clone the project, install its
+            dependencies, then put your downloaded <code>config.yml</code> in
+            the project folder.
           </p>
+          <p id="setup-description">
+            Test your configuration with a dry run to inspect matches before
+            sending alerts.
+          </p>
+          <p id="setup-notifier" hidden></p>
           <a
             class="text-link"
             href="https://github.com/Sebby1770/automated-data-scraper-bot#readme"
-            >Read the project guide <span aria-hidden="true">↗</span></a
+            >Read the full project guide</a
           >
         </div>
         <div class="terminal">
           <div class="terminal-bar">
-            <span class="mono">Terminal</span
+            <span class="mono">Local setup</span
             ><button id="copy" type="button" hidden>Copy commands</button>
           </div>
+          <fieldset class="run-modes" id="run-modes" hidden>
+            <legend class="sr-only">How to run the bot</legend>
+            <label
+              ><input type="radio" name="run-mode" value="test" checked /><span
+                >Test once</span
+              ></label
+            >
+            <label
+              ><input type="radio" name="run-mode" value="watch" /><span
+                >Keep watching</span
+              ></label
+            >
+            <label
+              ><input type="radio" name="run-mode" value="dashboard" /><span
+                >Open dashboard</span
+              ></label
+            >
+          </fieldset>
           <pre
             tabindex="0"
             aria-label="Local setup commands"
           ><code id="commands">git clone https://github.com/Sebby1770/automated-data-scraper-bot.git
 cd automated-data-scraper-bot
 npm ci
-npm run scrape:once -- --dry-run</code></pre>
-          <p class="sr-only" role="status" id="copy-status"></p>
+# Save your download as config.yml in this folder
+npm run scrape:once -- --config config.yml --dry-run</code></pre>
+          <p class="terminal-note" id="terminal-note">
+            Dry runs report matches in the terminal.
+          </p>
+        </div>
+      </section>
+
+      <section class="questions wrap" aria-labelledby="questions-title">
+        <h2 id="questions-title">Before you start.</h2>
+        <div class="question-list">
+          <details>
+            <summary>Does this website run my scraper?</summary>
+            <p>
+              The watch desk evaluates sample data in your browser. Download its
+              configuration and run the bot locally or on a server to fetch
+              current data and deliver alerts. GitHub Pages hosts this
+              interactive guide.
+            </p>
+          </details>
+          <details>
+            <summary>Can I watch a different source?</summary>
+            <p>
+              Yes. Edit the URL and field selectors in your downloaded
+              configuration for an HTML page, or change the feed URL or stock
+              symbol. The repository also supports JSON APIs. Use the bot’s
+              local dashboard to inspect your configuration and test rules.
+            </p>
+          </details>
+          <details>
+            <summary>How do Discord, Telegram and Slack connect?</summary>
+            <p>
+              Select a destination in the watch desk, then open “Review
+              configuration” to see the environment variables it needs. Set
+              their values in a local <code>.env</code> file. When you run the
+              bot, it uses those credentials to send matching alerts.
+            </p>
+          </details>
+          <details>
+            <summary>Where are my settings saved?</summary>
+            <p>
+              Your watch desk choices are saved in this browser on this device.
+              “Reset this watch” restores the selected example’s defaults.
+              Download your configuration to keep a portable copy.
+            </p>
+          </details>
         </div>
       </section>
     </main>
@@ -208,7 +428,7 @@ npm run scrape:once -- --dry-run</code></pre>
           >MIT license</a
         ><a
           href="https://github.com/Sebby1770/automated-data-scraper-bot/issues"
-          >Issues ↗</a
+          >Report an issue</a
         >
       </div>
     </footer>
