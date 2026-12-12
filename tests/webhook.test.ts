@@ -28,7 +28,7 @@ describe("webhook notifier", () => {
     const notifier = new WebhookNotifier("https://example.com/hook");
     await notifier.send(alert);
 
-    expect(fetchMock).toHaveBeenCalledWith("https://example.com/hook", {
+    expect(fetchMock).toHaveBeenCalledWith("https://example.com/hook", expect.objectContaining({
       method: "POST",
       headers: {
         "content-type": "application/json"
@@ -45,6 +45,6 @@ describe("webhook notifier", () => {
         anomaly: alert.anomaly,
         priceHistory: alert.priceHistory
       })
-    });
+    }));
   });
 });

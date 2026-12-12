@@ -22,6 +22,7 @@ export function toNumber(value: unknown): number | undefined {
   }
 
   const normalized = value.replace(/[$£€,%\s,]/g, "");
+  if (!normalized) return undefined;
   const numeric = Number(normalized);
   return Number.isFinite(numeric) ? numeric : undefined;
 }

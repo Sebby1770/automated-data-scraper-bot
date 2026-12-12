@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#131715">
+  <meta name="description" content="Replay 100 synthetic book offers. Compare alert policies, inspect missed opportunities and measure buying-team review time.">
+  <title>Buying desk · Scraper Bot</title>
+  <link rel="icon" href="./assets/mark.png" type="image/png">
+  <link rel="stylesheet" href="./site.css">
+  <link rel="stylesheet" href="./replay.css">
+  <script type="module" src="./replay.js"></script>
+</head>
+<body>
+  <a class="skip" href="#queue">Skip to offers</a>
+  <header class="top">
+    <div class="nav wrap">
+      <a class="brand" href="./"><img width="32" height="32" src="./assets/mark.png" alt="">Scraper Bot</a>
+      <nav aria-label="Main navigation">
+        <a href="./#watch-desk">Watch desk</a>
+        <a href="#impact">Value calculator</a>
+        <a class="repo" href="./assets/pricing-replay.csv" download>Source CSV</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section class="stage" aria-labelledby="title">
+      <div class="wrap">
+        <div class="stage-title">
+          <div><p class="eyebrow"><span class="signal-light" aria-hidden="true"></span> Synthetic replay · 100 book offers</p>
+          <h1 id="title">Buying <em>desk.</em></h1></div>
+          <p>How many offers can you skip without losing a good deal? Tune the price ceiling, then inspect the offers it leaves out.</p>
+        </div>
+        <noscript><p>Enable JavaScript to compare prices, or download the source CSV above.</p></noscript>
+        <p id="loading" role="status">Loading the recorded catalogue…</p>
+        <div id="simulation" class="simulation" hidden>
+          <div class="settings">
+            <div class="ceiling-head"><label for="ceiling">Review at or below</label><output id="amount" for="ceiling"></output></div>
+            <input type="range" id="ceiling" min="0" max="65" step="1" value="25">
+            <div class="presets" aria-label="Try a ceiling">
+              <button type="button" data-price="35">£35</button>
+              <button type="button" data-price="25">£25</button>
+              <button type="button" data-price="20">£20</button>
+            </div>
+            <div class="base-row"><span id="baseline"></span><button id="pin" class="text-button" type="button">Pin current</button></div>
+          </div>
+          <div class="analysis">
+            <div class="stats" aria-live="polite" aria-atomic="true">
+              <div><strong id="reviews"></strong><span>To review</span></div>
+              <div><strong id="found"></strong><span>Eligible found</span></div>
+              <div><strong id="precision"></strong><span>Precision</span></div>
+              <div><strong id="recall"></strong><span>Recall</span></div>
+            </div>
+            <div id="matrix" aria-hidden="true"></div>
+            <div class="legend">
+              <button type="button" data-view="eligible"><i class="found"></i>Eligible <b id="eligible-count"></b></button>
+              <button type="button" data-view="extras"><i class="extra"></i>Extra reviews <b id="extras-count"></b></button>
+              <button type="button" data-view="missed"><i class="missed"></i>Missed <b id="missed-count"></b></button>
+              <button type="button" data-view="quiet"><i class="quiet-cell"></i>Quiet <b id="quiet-count"></b></button>
+            </div>
+          </div>
+        </div>
+        <div class="stage-bottom" id="stage-bottom" hidden>
+          <p id="outcome"></p>
+          <details class="rubric">
+            <summary>How we score offers</summary>
+            <p>Eligible offers are in stock, match the edition and cost at least 10% less than an alternative under the same delivery terms. Precision is the eligible share of the review queue. Recall is the share of all eligible offers found. Each square is one recorded offer.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+    <section class="wrap queue" id="queue" aria-labelledby="queue-title" hidden>
+      <div class="queue-heading">
+        <h2 id="queue-title" tabindex="-1">Review queue<span class="period">.</span></h2>
+        <button class="button" id="export" type="button">Export selection</button>
+      </div>
+      <div id="views" class="view-list" aria-label="Choose records">
+        <button type="button" data-view="queue">To review <b></b></button>
+        <button type="button" data-view="missed">Missed <b></b></button>
+        <button type="button" data-view="gained">Gained <b></b></button>
+        <button type="button" data-view="lost">Lost <b></b></button>
+        <button type="button" data-view="retained">Retained <b></b></button>
+        <button type="button" data-view="all">All offers <b></b></button>
+      </div>
+      <div class="queue-tools">
+        <div><label class="sr-only" for="find">Search titles or event IDs</label>
+          <input id="find" type="search" placeholder="Search titles or IDs" maxlength="120">
+          <label class="sr-only" for="review-state">Review status</label>
+          <select id="review-state"><option value="">Any status</option><option>Unreviewed</option><option>Useful</option><option>Dismissed</option><option>Assigned</option><option>Snoozed</option></select>
+        </div>
+        <span id="selection" role="status"></span>
+      </div>
+      <div id="queue-table">
+        <table>
+          <caption class="sr-only">Offers matching the selected filters</caption>
+          <thead><tr><th>Offer</th><th>Price</th><th>Alternative</th><th>Evidence</th><th>Review</th></tr></thead>
+          <tbody id="offers"></tbody>
+        </table>
+        <p id="empty" hidden>There are no offers in this selection. <button type="button" data-view="all" class="text-button">Show all offers</button></p>
+      </div>
+      <div class="queue-footer">
+        <p id="storage">Review decisions stay in this browser.</p>
+        <nav id="pages" aria-label="Offer pages">
+          <button class="compare-action" type="button" id="prev">Previous</button>
+          <span id="page"></span>
+          <button class="compare-action" type="button" id="next">Next</button>
+        </nav>
+      </div>
+    </section>
+    <section id="impact" class="wrap impact" aria-labelledby="impact-title">
+      <div>
+        <h2 id="impact-title">Review time<span class="period">.</span></h2>
+        <p id="replay-time"></p>
+        <p>Estimate monthly capacity in Australian dollars. Replace the example inputs with observed team costs. The calculator values time saved, including the cost of opportunities missed.</p>
+        <button class="text-button" id="use-replay" type="button">Use this replay as one month</button>
+      </div>
+      <div class="calculator">
+        <form id="economics">
+          <label>Reviews avoided<input id="avoided" type="number" min="-10000000" max="10000000" value="500" required></label>
+          <label>Minutes per review<input id="minutes" type="number" min="0" max="1440" step="any" value="3" required></label>
+          <label>Hourly rate (A$)<input id="hourly" type="number" min="0" max="100000" value="80" step="any" required></label>
+          <label>Monthly cost (A$)<input id="costs" type="number" min="0" max="100000000" value="800" step="any" required></label>
+          <label>Losses from missed deals (A$)<input id="losses" type="number" min="0" max="100000000" value="0" step="any" required></label>
+        </form>
+        <div role="status" id="value"></div>
+      </div>
+    </section>
+    <section class="wrap drills" aria-labelledby="drill-title">
+      <div><h2 id="drill-title">Failure drill<span class="period">.</span></h2><p>Walk through a simulated source failure and partial delivery. All steps use recorded examples in this browser.</p></div>
+      <div>
+        <ol id="trace" aria-live="polite"></ol>
+        <div class="drill-actions"><button type="button" class="button" id="step">Break extraction</button><button class="text-button" type="button" id="restart">Restart drill</button></div>
+      </div>
+    </section>
+  </main>
+  <dialog id="case" aria-labelledby="book">
+    <div class="case-head"><span id="event" class="mono"></span><button class="compare-action" id="close" type="button" autofocus>Close</button></div>
+    <h2 id="book"></h2>
+    <p id="why"></p>
+    <dl class="price-grid">
+      <div><dt>Previous</dt><dd id="prior"></dd></div>
+      <div><dt>Offer</dt><dd id="price"></dd></div>
+      <div><dt>Alternative</dt><dd id="alternative"></dd></div>
+    </dl>
+    <p id="saving"></p>
+    <ul id="criteria"></ul>
+    <div class="case-links"><a id="permalink" href="#">Offer link</a><button id="copy-link" class="text-button" type="button">Copy link</button></div>
+    <form id="decision">
+      <label>Review decision<select id="disposition"><option>Unreviewed</option><option>Useful</option><option>Assigned</option><option>Snoozed</option><option>Dismissed</option></select></label>
+      <label id="assign-label" hidden>Assigned to<input id="owner" maxlength="80" autocomplete="off"></label>
+      <label id="snooze-label" hidden>Snooze until<input id="until" type="datetime-local"></label>
+      <label>Review note <span id="reason-hint">(optional)</span><textarea id="note" rows="2" maxlength="400"></textarea></label>
+      <p id="save-message" role="status"></p>
+      <button class="button" type="submit">Save review</button>
+    </form>
+  </dialog>
+  <footer><div class="foot wrap"><a class="brand" href="./"><img src="./assets/mark.png" width="26" height="26" alt="">Scraper Bot</a><a href="./#setup">Local setup</a><a href="https://github.com/Sebby1770/automated-data-scraper-bot">GitHub</a></div></footer>
+</body>
+</html>

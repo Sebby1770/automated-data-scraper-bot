@@ -1,4 +1,6 @@
 import "dotenv/config";
+import { profileFor, requireLiveStorage, AccessError, type DashboardUser } from "../../src/access.js";
+import { activeProfile, assertRunning, recordResult } from "../../src/review-routes.js";
 import { loadConfig } from "../../src/config.js";
 import { runOnce } from "../../src/runner.js";
 
@@ -22,28 +24,32 @@ export default async function handler(request: VercelRequest, response: VercelRe
   const expectedSecret = process.env.CRON_SECRET;
   const authorization = readHeader(request, "authorization");
 
-  if (expectedSecret && authorization !== `Bearer ${expectedSecret}`) {
+  if (!expectedSecret || authorization !== "Bearer " + expectedSecret) {
     response.status(401).json({ ok: false, error: "Unauthorized" });
     return;
   }
 
-  if (!expectedSecret && process.env.VERCEL) {
-    response.status(500).json({ ok: false, error: "CRON_SECRET is required in production" });
-    return;
-  }
-
   try {
-    const config = loadConfig(process.env.CONFIG_PATH);
-    const summary = await runOnce(config);
+    requireLiveStorage();
+    const actor: DashboardUser = { workspace: "default", role: "operator", name: "Scheduler" };
+    const profile = profileFor(actor);
+    const config = activeProfile(actor.workspace, profile, loadConfig(profile));
+    assertRunning(actor.workspace, profile);
+    const slot = Math.floor(Date.now() / (config.settings.runIntervalSeconds * 1000));
+    const summary = await runOnce(config, {
+      workspace: actor.workspace, profile, requestId: "cron-" + slot, includeAlerts: true
+    });
+    await recordResult(actor, summary, profile);
     response.status(summary.errors.length > 0 ? 207 : 200).json({
       ok: summary.errors.length === 0,
-      summary
+      summary: { itemCount: summary.itemCount, matchedCount: summary.matchedCount, errors: summary.errors.length }
     });
   } catch (error) {
-    response.status(500).json({
-      ok: false,
-      error: error instanceof Error ? error.message : String(error)
-    });
+    if (error instanceof AccessError) {
+      response.status(error.status).json({ ok: false, error: error.message });
+      return;
+    }
+    response.status(500).json({ ok: false, error: "Scheduled run failed." });
   }
 }
 

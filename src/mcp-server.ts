@@ -1,14 +1,11 @@
 #!/usr/bin/env node
 import "dotenv/config";
 import { createInterface } from "node:readline";
-import { loadConfig } from "./config.js";
-import { getHealthResponse } from "./api.js";
-import { runOnce } from "./runner.js";
-import { createMemoryPriceHistoryStore } from "./state/price-history.js";
-import { MemoryStateStore } from "./state/memory.js";
+import { APP_VERSION, getHealthResponse } from "./api.js";
+import { localWatch } from "./local-watch.js";
 
 const SERVER_NAME = "automated-data-scraper-bot";
-const SERVER_VERSION = "0.4.0";
+const SERVER_VERSION = APP_VERSION;
 
 interface JsonRpcRequest {
   jsonrpc?: string;
@@ -154,7 +151,7 @@ async function executeTool(name: string, args: Record<string, unknown>): Promise
       return getHealthResponse().data;
 
     case "list_sources": {
-      const config = loadConfig(configPath);
+      const config = localWatch(configPath, true, "MCP").readConfig();
       return config.sources.map((source) => ({
         id: source.id,
         type: source.type,
@@ -163,7 +160,7 @@ async function executeTool(name: string, args: Record<string, unknown>): Promise
     }
 
     case "list_rules": {
-      const config = loadConfig(configPath);
+      const config = localWatch(configPath, true, "MCP").readConfig();
       return config.rules.map((rule) => ({
         name: rule.name,
         source: rule.source,
@@ -173,14 +170,7 @@ async function executeTool(name: string, args: Record<string, unknown>): Promise
     }
 
     case "run_scrape": {
-      const config = loadConfig(configPath);
-      const dryRun = args.dryRun !== false;
-      return runOnce(config, {
-        dryRun,
-        includeAlerts: true,
-        stateStore: new MemoryStateStore(),
-        priceHistoryStore: createMemoryPriceHistoryStore()
-      });
+      return localWatch(configPath, args.dryRun !== false, "MCP").run();
     }
 
     default:

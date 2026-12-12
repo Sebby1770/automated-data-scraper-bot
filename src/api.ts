@@ -1,20 +1,19 @@
-import { resolve } from "node:path";
+import { authenticate, profileFor, profilesFor, requireLiveStorage, type DashboardUser } from "./access.js";
+import { activeProfile, assertRunning, recordResult } from "./review-routes.js";
 import {
   loadConfig,
-  listConfigProfiles,
-  resolveConfigPath,
   validateConfig,
   type ConfigProfile,
   type ConfigValidationResult
 } from "./config.js";
 import type { DashboardRunResult } from "./dashboard.js";
-import { getDashboardConfig, isDashboardAuthorized, runDashboardScrape } from "./dashboard.js";
+import { summarizeConfig, isDashboardAuthorized, runDashboardScrape } from "./dashboard.js";
 import { buildDigestPreview } from "./digest.js";
 import { nlRuleToYaml, parseNlRule, type ParsedNlRule } from "./nl-rules.js";
 import { formatPrometheusMetrics } from "./metrics.js";
 import { sendTestNotification, type TestableNotifierType } from "./notifiers/index.js";
 import { testRuleInSandbox, type SandboxSampleType, type SandboxTestResult } from "./sandbox.js";
-import type { RuleConfig } from "./types.js";
+import type { BotConfig, RuleConfig } from "./types.js";
 
 export const APP_VERSION = "0.6.0";
 
@@ -24,6 +23,7 @@ export interface HealthResponse {
 }
 
 export interface DashboardRequestBody {
+  requestId?: string;
   dryRun?: boolean;
   configPath?: string;
 }
@@ -73,31 +73,18 @@ export function readDashboardSecret(headers: Record<string, string | string[] | 
   return Array.isArray(value) ? value[0] : value;
 }
 
-function resolveRequestConfigPath(configPath?: string): string | undefined {
-  return configPath?.trim() || process.env.CONFIG_PATH;
+export function getConfigResponse(configPath?: string, user = authenticate()): DashboardApiResponse<ReturnType<typeof summarizeConfig>> {
+  if (!user) return { ok: false, error: "Unauthorized" };
+  const profile = profileFor(user, configPath);
+  return { ok: true, data: summarizeConfig(activeProfile(user.workspace, profile, loadConfig(profile)), profile) };
 }
 
-export function getConfigResponse(configPath?: string): DashboardApiResponse<ReturnType<typeof getDashboardConfig>> {
-  return {
-    ok: true,
-    data: getDashboardConfig(resolveRequestConfigPath(configPath))
-  };
-}
-
-export function getConfigProfilesResponse(): DashboardApiResponse<{
+export function getConfigProfilesResponse(user = authenticate()): DashboardApiResponse<{
   activePath: string;
   profiles: ConfigProfile[];
 }> {
-  const activePath = resolveConfigPath(process.env.CONFIG_PATH);
-  const profiles = listConfigProfiles();
-
-  return {
-    ok: true,
-    data: {
-      activePath: profiles.find((profile) => resolve(process.cwd(), profile.path) === activePath)?.path ?? process.env.CONFIG_PATH ?? "config.yml",
-      profiles
-    }
-  };
+  if (!user) return { ok: false, error: "Unauthorized" };
+  return { ok: true, data: { activePath: profileFor(user), profiles: profilesFor(user) } };
 }
 
 export function getHealthResponse(): DashboardApiResponse<HealthResponse> {
@@ -114,27 +101,33 @@ export async function runScrapeResponse(
   body: DashboardRequestBody,
   providedSecret?: string
 ): Promise<DashboardApiResponse<DashboardRunResult>> {
-  if (!isDashboardAuthorized(providedSecret)) {
-    return {
-      ok: false,
-      error: "Unauthorized"
-    };
+  const user = authenticate(providedSecret);
+  if (!user || user.role === "viewer") return { ok: false, error: "Unauthorized" };
+  const profile = profileFor(user, body.configPath);
+  const config = activeProfile(user.workspace, profile, loadConfig(profile));
+  if (body.dryRun === false) {
+    requireLiveStorage();
+    assertRunning(user.workspace, profile);
   }
-
-  return {
-    ok: true,
-    data: await runDashboardScrape({
-      configPath: resolveRequestConfigPath(body.configPath),
-      dryRun: body.dryRun
-    })
-  };
+  const data = await runDashboardScrape({
+    workspace: user.workspace, configPath: profile, config,
+    dryRun: body.dryRun, requestId: body.requestId
+  });
+  if (!data.dryRun) await recordResult(user, data.summary, profile);
+  return { ok: true, data };
 }
 
-export function getConfigValidationResponse(configPath?: string): DashboardApiResponse<ConfigValidationResult> {
-  return {
-    ok: true,
-    data: validateConfig(resolveRequestConfigPath(configPath))
-  };
+export function getConfigValidationResponse(configPath?: string, user?: DashboardUser): DashboardApiResponse<ConfigValidationResult> {
+  const identity = user ?? authenticate();
+  if (!identity) return { ok: false, error: "Unauthorized" };
+  const result = validateConfig(profileFor(identity, configPath));
+  if (!result.valid) {
+    // YAML parser errors may contain paths and the source file's contents.
+    const message = "Configuration is invalid. Review the profile on the server.";
+    result.errors = [message];
+    result.issues = [{ level: "error", message }];
+  }
+  return { ok: true, data: result };
 }
 
 export function getMetricsResponse(): string {
@@ -171,7 +164,7 @@ export function parseNlRuleResponse(body: NlRuleRequestBody): DashboardApiRespon
   };
 }
 
-export function sandboxTestResponse(body: SandboxTestRequestBody): DashboardApiResponse<SandboxTestResult> {
+export function sandboxTestResponse(body: SandboxTestRequestBody, selected?: BotConfig): DashboardApiResponse<SandboxTestResult> {
   if (!body.sample?.trim()) {
     return {
       ok: false,
@@ -187,7 +180,7 @@ export function sandboxTestResponse(body: SandboxTestRequestBody): DashboardApiR
   }
 
   try {
-    const config = loadConfig(process.env.CONFIG_PATH);
+    const config = selected ?? loadConfig(process.env.CONFIG_PATH);
     const rule = config.rules.find((entry) => entry.name === body.ruleName);
     if (!rule) {
       return {

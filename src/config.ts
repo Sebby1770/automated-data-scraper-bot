@@ -47,9 +47,15 @@ const settingsSchema = z
     priceHistoryFields: z.array(z.string().min(1)).default(["price"]),
     anomalyThresholdPercent: z.number().positive().default(20),
     quietHours: quietHoursSchema,
+    sourceContracts: z.record(z.string(), z.object({
+      minItems: z.number().int().nonnegative().optional(),
+      currency: z.string().regex(/^[a-zA-Z]{3}$/).transform(value => value.toUpperCase()).optional(),
+      requiredFields: z.array(z.string().trim().min(1)).optional(),
+      maxAgeMinutes: z.number().positive().optional()
+    })).optional(),
     alertCooldownMinutes: z.number().int().nonnegative().optional()
   })
-  .default({});
+  .prefault({});
 
 const htmlFieldSchema = z.object({
   selector: z.string().min(1),
@@ -66,7 +72,7 @@ const sourceSchema = z.discriminatedUnion("type", [
     itemSelector: z.string().min(1),
     baseUrl: z.string().url().optional(),
     idFields: z.array(z.string().min(1)).optional(),
-    fields: z.record(htmlFieldSchema)
+    fields: z.record(z.string(), htmlFieldSchema)
   }),
   z.object({
     id: z.string().min(1),
@@ -87,7 +93,7 @@ const sourceSchema = z.discriminatedUnion("type", [
     url: z.string().url(),
     itemsPath: z.string().optional(),
     idFields: z.array(z.string().min(1)).optional(),
-    fields: z.record(z.string().min(1))
+    fields: z.record(z.string(), z.string().min(1))
   })
 ]);
 
@@ -181,7 +187,7 @@ export function resolveConfigPath(configPath?: string): string {
   const requested = configPath ?? process.env.CONFIG_PATH ?? "config.yml";
   const absolute = resolve(process.cwd(), requested);
 
-  if (existsSync(absolute)) {
+  if (existsSync(absolute) || configPath !== undefined || process.env.CONFIG_PATH !== undefined) {
     return absolute;
   }
 
@@ -195,11 +201,30 @@ export function resolveConfigPath(configPath?: string): string {
 
 export function loadConfig(configPath?: string): BotConfig {
   const resolved = resolveConfigPath(configPath);
-  const parsed = parse(readFileSync(resolved, "utf8")) as unknown;
+  return parseConfig(readFileSync(resolved, "utf8"));
+}
+
+export function parseConfig(yaml: string, imported = false): BotConfig {
+  const parsed: unknown = parse(yaml, { maxAliasCount: imported ? 0 : 100, prettyErrors: false });
   const config = configSchema.parse(parsed) as BotConfig;
+  if (imported) rejectUnknownKeys(parsed, config);
   assertUniqueIds(config);
+  for (const sourceId of Object.keys(config.settings.sourceContracts ?? {})) {
+    if (!config.sources.some(source => source.id === sourceId)) {
+      throw new Error("Quality contract references an unknown source.");
+    }
+  }
   assertRulesReferenceSources(config);
   return config;
+}
+
+function rejectUnknownKeys(original: unknown, parsed: unknown): void {
+  if (!original || typeof original !== "object") return;
+  if (!parsed || typeof parsed !== "object") throw new Error("Unsupported configuration value.");
+  for (const [key, value] of Object.entries(original)) {
+    if (!Object.hasOwn(parsed, key)) throw new Error("Unsupported configuration field.");
+    rejectUnknownKeys(value, (parsed as Record<string, unknown>)[key]);
+  }
 }
 
 function assertUniqueIds(config: BotConfig): void {

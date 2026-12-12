@@ -276,7 +276,7 @@ export function restoreState(raw) {
   return state;
 }
 
-function csvCell(value) {
+export function csvCell(value) {
   // A quoted CSV field can still be evaluated as a formula by a spreadsheet.
   const formulaPrefix = /^[\s\p{Cc}\p{Cf}]*[=+@＝＋＠－-]/u;
   const text = typeof value === "string" && formulaPrefix.test(value)

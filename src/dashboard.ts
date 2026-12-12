@@ -4,8 +4,7 @@ import { parse } from "yaml";
 import { loadConfig } from "./config.js";
 import { isQuietHours } from "./quiet-hours.js";
 import { runOnce } from "./runner.js";
-import { createMemoryPriceHistoryStore } from "./state/price-history.js";
-import { MemoryStateStore } from "./state/memory.js";
+import { authenticate } from "./access.js";
 import type { BotConfig, NotifierConfig, RunSummary, SourceConfig } from "./types.js";
 
 export interface DashboardSource {
@@ -55,12 +54,15 @@ export interface DashboardRunResult {
 }
 
 export function getDashboardConfig(configPath?: string): DashboardConfig {
-  const config = loadConfig(configPath);
+  return summarizeConfig(loadConfig(configPath), configPath);
+}
+
+export function summarizeConfig(config: BotConfig, configPath?: string): DashboardConfig {
   const quietHours = config.settings.quietHours;
 
   return {
     loadedAt: new Date().toISOString(),
-    secured: Boolean(process.env.DASHBOARD_SECRET),
+    secured: Boolean(process.env.DASHBOARD_SECRET || process.env.DASHBOARD_USERS),
     configPath: configPath ?? process.env.CONFIG_PATH ?? "config.yml",
     settings: {
       ...config.settings,
@@ -83,14 +85,15 @@ export function getDashboardConfig(configPath?: string): DashboardConfig {
   };
 }
 
-export async function runDashboardScrape(options: { configPath?: string; dryRun?: boolean }): Promise<DashboardRunResult> {
+export async function runDashboardScrape(options: { configPath?: string; dryRun?: boolean; workspace?: string; requestId?: string; config?: BotConfig }): Promise<DashboardRunResult> {
   const dryRun = options.dryRun !== false;
-  const config = loadConfig(options.configPath);
+  const config = options.config ?? loadConfig(options.configPath);
   const summary = await runOnce(config, {
     dryRun,
     includeAlerts: true,
-    stateStore: dryRun ? new MemoryStateStore() : undefined,
-    priceHistoryStore: dryRun ? createMemoryPriceHistoryStore() : undefined
+    workspace: options.workspace,
+    profile: options.configPath,
+    requestId: options.requestId
   });
 
   return {
@@ -100,12 +103,13 @@ export async function runDashboardScrape(options: { configPath?: string; dryRun?
 }
 
 export function isDashboardAuthorized(providedSecret?: string): boolean {
-  const expectedSecret = process.env.DASHBOARD_SECRET;
-  if (!expectedSecret) {
-    return true;
-  }
+  const user = authenticate(providedSecret);
+  return user !== undefined && user.role !== "viewer";
+}
 
-  return providedSecret === expectedSecret || providedSecret === `Bearer ${expectedSecret}`;
+function sourceTarget(value: string): string {
+  const url = new URL(value);
+  return url.origin;
 }
 
 function summarizeSource(source: SourceConfig): DashboardSource {
@@ -114,7 +118,7 @@ function summarizeSource(source: SourceConfig): DashboardSource {
       id: source.id,
       type: source.type,
       label: source.label ?? source.id,
-      target: source.url,
+      target: sourceTarget(source.url),
       detail: source.itemSelector,
       fieldCount: Object.keys(source.fields).length
     };
@@ -125,7 +129,7 @@ function summarizeSource(source: SourceConfig): DashboardSource {
       id: source.id,
       type: source.type,
       label: source.label ?? source.id,
-      target: source.url,
+      target: sourceTarget(source.url),
       detail: "RSS feed"
     };
   }
@@ -135,7 +139,7 @@ function summarizeSource(source: SourceConfig): DashboardSource {
       id: source.id,
       type: source.type,
       label: source.label ?? source.id,
-      target: source.url,
+      target: sourceTarget(source.url),
       detail: source.itemsPath ? `items at ${source.itemsPath}` : "JSON root",
       fieldCount: Object.keys(source.fields).length
     };

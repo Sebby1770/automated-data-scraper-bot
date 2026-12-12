@@ -6,7 +6,7 @@ export const MAX_CSV_ROWS = 200;
 const MAX_FIELD_LENGTH = 4096;
 
 // Yield complete CSV records so a newline inside a quoted cell stays in that cell.
-function* csvRecords(text) {
+export function* csvRecords(text) {
   let cells = [];
   let field = "";
   let quoted = false;

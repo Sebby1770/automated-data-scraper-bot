@@ -8,3 +8,10 @@ data/
 *.log
 .DS_Store
 .vercel/
+config.yml
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+workspace-backup-*/
+workspace-restored-*/

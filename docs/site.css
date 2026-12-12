@@ -350,3 +350,7 @@ footer { background: var(--dark); color: #e1e9da; }
   html { scroll-behavior: smooth; }
   .button, .channel, .run-modes span { transition: background-color .16s ease, border-color .16s ease; }
 }
+
+.replay-link { border-color: #86927f; color: #f6f8ef; }
+.replay-link:hover { background: #27332b; }
+@media (max-width: 400px) { .hero-actions { gap: 10px; } .hero-actions .button { padding-inline: 11px; font-size: .85rem; } }

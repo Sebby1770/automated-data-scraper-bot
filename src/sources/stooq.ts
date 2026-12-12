@@ -39,6 +39,9 @@ export class StooqSourceAdapter implements SourceAdapter {
     }
 
     const price = toNumber(row.Close);
+    if (price === undefined || !row.Symbol || !Number.isFinite(Date.parse(row.Date + "T" + row.Time))) {
+      throw new Error("Invalid price, symbol or timestamp in quote.");
+    }
     const observedAt = new Date().toISOString();
     const title = `${row.Symbol} ${price ?? row.Close}`;
 
@@ -46,10 +49,7 @@ export class StooqSourceAdapter implements SourceAdapter {
       {
         id: stableHash({
           source: this.config.id,
-          symbol: row.Symbol,
-          date: row.Date,
-          time: row.Time,
-          close: row.Close
+          symbol: row.Symbol.toLowerCase()
         }),
         sourceId: this.config.id,
         sourceLabel: this.config.label ?? this.config.id,

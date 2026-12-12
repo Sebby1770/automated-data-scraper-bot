@@ -9,10 +9,12 @@
   ],
   "functions": {
     "api/cron/scrape.ts": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "includeFiles": "{config.example.yml,configs/*.yml,configs/*.yaml}"
     },
-    "api/run.ts": {
-      "maxDuration": 60
+    "api/*.ts": {
+      "maxDuration": 60,
+      "includeFiles": "{config.example.yml,configs/*.yml,configs/*.yaml}"
     }
   }
 }

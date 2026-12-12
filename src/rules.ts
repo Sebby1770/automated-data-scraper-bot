@@ -16,10 +16,17 @@ export function evaluateRules(item: DataItem, rules: RuleConfig[], context?: Rul
   return rules
     .filter((rule) => rule.source === item.sourceId)
     .filter((rule) => evaluateRule(item, rule, context))
-    .map((rule) => ({
-      rule,
-      alert: createAlert(item, rule)
-    }));
+    .map((rule) => {
+      const alert=createAlert(item,rule);
+      // Keep the decision evidence concise. Text operands can include private terms.
+      alert.conditions=(["all","any"] as const).flatMap(group =>
+        (rule[group]??[]).map(condition=>({
+          group,field:condition.field,operator:condition.operator,
+          threshold:typeof condition.value==="number"?condition.value:undefined,
+          matched:group==="all"||evaluateCondition(item,condition,context)
+        })));
+      return {rule,alert};
+    });
 }
 
 export function evaluateRule(item: DataItem, rule: RuleConfig, context?: RuleEvaluationContext): boolean {

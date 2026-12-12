@@ -8,66 +8,27 @@ import type { Notifier } from "./types.js";
 
 export type TestableNotifierType = "discord" | "telegram" | "slack" | "webhook";
 
-export function createNotifiers(configs: NotifierConfig[]): Notifier[] {
-  const notifiers: Notifier[] = [];
-
-  for (const config of configs) {
-    if (config.enabled === false) {
-      continue;
-    }
-
-    if (config.type === "console") {
-      notifiers.push(new ConsoleNotifier());
-      continue;
-    }
-
-    if (config.type === "discord") {
-      const envName = config.webhookUrlEnv ?? "DISCORD_WEBHOOK_URL";
-      const webhookUrl = process.env[envName];
-      if (!webhookUrl) {
-        console.warn(`Skipping Discord notifier because ${envName} is not set.`);
-        continue;
-      }
-      notifiers.push(new DiscordNotifier(webhookUrl));
-      continue;
-    }
-
+export function createNotifiers(configs: NotifierConfig[], consoleOutput?: (message: string) => void): Notifier[] {
+  return configs.filter((config) => config.enabled !== false).map((config) => {
+    if (config.type === "console") return new ConsoleNotifier(consoleOutput);
     if (config.type === "telegram") {
-      const tokenEnv = config.botTokenEnv ?? "TELEGRAM_BOT_TOKEN";
-      const chatEnv = config.chatIdEnv ?? "TELEGRAM_CHAT_ID";
-      const token = process.env[tokenEnv];
-      const chatId = process.env[chatEnv];
-      if (!token || !chatId) {
-        console.warn(`Skipping Telegram notifier because ${tokenEnv} or ${chatEnv} is not set.`);
-        continue;
-      }
-      notifiers.push(new TelegramNotifier(token, chatId));
-      continue;
+      const token = process.env[config.botTokenEnv ?? "TELEGRAM_BOT_TOKEN"];
+      const chat = process.env[config.chatIdEnv ?? "TELEGRAM_CHAT_ID"];
+      return token && chat ? new TelegramNotifier(token, chat) : missingCredentials(config.type);
     }
 
-    if (config.type === "slack") {
-      const envName = config.webhookUrlEnv ?? "SLACK_WEBHOOK_URL";
-      const webhookUrl = process.env[envName];
-      if (!webhookUrl) {
-        console.warn(`Skipping Slack notifier because ${envName} is not set.`);
-        continue;
-      }
-      notifiers.push(new SlackNotifier(webhookUrl));
-      continue;
-    }
+    const defaults = { discord: "DISCORD_WEBHOOK_URL", slack: "SLACK_WEBHOOK_URL", webhook: "WEBHOOK_URL" };
+    const url = process.env[config.webhookUrlEnv ?? defaults[config.type]];
+    if (!url) return missingCredentials(config.type);
+    if (config.type === "discord") return new DiscordNotifier(url);
+    if (config.type === "slack") return new SlackNotifier(url);
+    return new WebhookNotifier(url);
+  });
+}
 
-    if (config.type === "webhook") {
-      const envName = config.webhookUrlEnv ?? "WEBHOOK_URL";
-      const webhookUrl = process.env[envName];
-      if (!webhookUrl) {
-        console.warn(`Skipping webhook notifier because ${envName} is not set.`);
-        continue;
-      }
-      notifiers.push(new WebhookNotifier(webhookUrl));
-    }
-  }
-
-  return notifiers.length > 0 ? notifiers : [new ConsoleNotifier()];
+function missingCredentials(name: string): Notifier {
+  const configurationError = "Missing credentials for " + name;
+  return { name, configurationError, async send() { throw new Error(configurationError); } };
 }
 
 export function createTestNotifier(type: TestableNotifierType): Notifier {

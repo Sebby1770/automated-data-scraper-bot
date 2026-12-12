@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import type { StateStore } from "./types.js";
 
@@ -12,9 +12,18 @@ export class FileStateStore implements StateStore {
     private readonly ttlDays = 30
   ) {}
 
+  snapshot(): StateStore {
+    const copy = new FileStateStore(this.filePath, this.ttlDays);
+    copy.state = { ...this.load() };
+    return { has: copy.has.bind(copy), seenAt: copy.seenAt.bind(copy), mark: async () => {
+      throw new Error("Simulation state is read-only.");
+    } };
+  }
+
   async has(key: string): Promise<boolean> {
     const state = this.load();
-    return state[key] !== undefined;
+    const timestamp = state[key];
+    return timestamp !== undefined && Date.parse(timestamp) >= Date.now() - this.ttlDays * 86400000;
   }
 
   async mark(key: string): Promise<void> {
@@ -48,7 +57,8 @@ export class FileStateStore implements StateStore {
     const absolutePath = resolve(process.cwd(), this.filePath);
     try {
       this.state = JSON.parse(readFileSync(absolutePath, "utf8")) as StateSnapshot;
-    } catch {
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       this.state = {};
     }
 
@@ -58,6 +68,8 @@ export class FileStateStore implements StateStore {
   private persist(): void {
     const absolutePath = resolve(process.cwd(), this.filePath);
     mkdirSync(dirname(absolutePath), { recursive: true });
-    writeFileSync(absolutePath, `${JSON.stringify(this.state ?? {}, null, 2)}\n`);
+    const temporary = absolutePath + "." + process.pid + ".tmp";
+    writeFileSync(temporary, JSON.stringify(this.state ?? {}, null, 2) + "\n", { mode: 0o600 });
+    renameSync(temporary, absolutePath);
   }
 }

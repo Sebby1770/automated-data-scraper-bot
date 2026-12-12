@@ -1,20 +1,20 @@
-FROM node:20-alpine AS deps
+FROM node:24-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
-
-FROM node:20-alpine AS build
-WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run app:build
 
-FROM node:20-alpine AS runner
+FROM node:24-bookworm-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev
-COPY --from=build /app/dist ./dist
-COPY config.example.yml ./
+RUN npm ci --omit=dev && npm cache clean --force && mkdir -p data && chown node:node data
+COPY --from=build /app/dist/client ./dist/client
+COPY --from=build /app/dist/src ./dist/src
+COPY config.example.yml vercel.json ./
+COPY configs/retail-watch.yml configs/stocks-watch.yml ./configs/
+COPY docs/assets/pricing-replay.csv ./docs/assets/
+USER node
 EXPOSE 5173
-CMD ["npm", "run", "app:start"]
+CMD ["node", "dist/src/server.js"]

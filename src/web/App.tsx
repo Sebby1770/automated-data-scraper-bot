@@ -1,3 +1,4 @@
+import { apiFetch } from "./session.js";
 import {
   Activity,
   AlertTriangle,
@@ -70,12 +71,6 @@ interface DashboardNotifier {
   missingEnv: string[];
 }
 
-interface ConfigProfile {
-  id: string;
-  label: string;
-  path: string;
-}
-
 interface DashboardConfig {
   loadedAt: string;
   secured: boolean;
@@ -134,6 +129,7 @@ interface SourceHealth {
 }
 
 interface RunSummary {
+  samples?: import("../types.js").SourceSample[];
   startedAt: string;
   finishedAt: string;
   sourceCount: number;
@@ -177,8 +173,8 @@ interface RunHistoryEntry {
   errorCount: number;
 }
 
-const RUN_HISTORY_KEY = "scraperRunHistory";
-const CONFIG_PROFILE_KEY = "scraperConfigPath";
+
+
 const DARK_MODE_KEY = "scraperDarkMode";
 const MAX_RUN_HISTORY = 10;
 
@@ -213,14 +209,14 @@ const ruleOperators: RuleOperator[] = [
   "decreased"
 ];
 
-export function App() {
+export function App({ profile, role }: { profile:string; role:string }) {
   const [config, setConfig] = useState<DashboardConfig | null>(null);
   const [runResult, setRunResult] = useState<RunResult | null>(null);
-  const [runHistory, setRunHistory] = useState<RunHistoryEntry[]>(() => loadRunHistory());
+  const [runHistory, setRunHistory] = useState<RunHistoryEntry[]>([]);
   const [status, setStatus] = useState<"idle" | "loading" | "running">("loading");
   const [error, setError] = useState<string | null>(null);
   const [dryRun, setDryRun] = useState(true);
-  const [secret, setSecret] = useState(() => window.localStorage.getItem("dashboardSecret") ?? "");
+
   const [ruleFilter, setRuleFilter] = useState("");
   const [validation, setValidation] = useState<ConfigValidationResult | null>(null);
   const [validating, setValidating] = useState(false);
@@ -242,8 +238,7 @@ export function App() {
   const [sandboxOpen, setSandboxOpen] = useState(false);
   const [digestPreview, setDigestPreview] = useState<string | null>(null);
   const [digestPreviewing, setDigestPreviewing] = useState(false);
-  const [configPath, setConfigPath] = useState(() => window.localStorage.getItem(CONFIG_PROFILE_KEY) ?? "");
-  const [configProfiles, setConfigProfiles] = useState<ConfigProfile[]>([]);
+  const configPath = profile;
   const [darkMode, setDarkMode] = useState(() => window.localStorage.getItem(DARK_MODE_KEY) === "true");
 
   const readyNotifiers = useMemo(() => config?.notifiers.filter((notifier) => notifier.ready).length ?? 0, [config]);
@@ -269,7 +264,7 @@ export function App() {
   }, [config?.rules, ruleFilter]);
 
   useEffect(() => {
-    void loadProfiles();
+
     void refreshConfig(configPath);
   }, []);
 
@@ -278,39 +273,18 @@ export function App() {
     window.localStorage.setItem(DARK_MODE_KEY, String(darkMode));
   }, [darkMode]);
 
-  async function loadProfiles() {
-    try {
-      const response = await fetch("/api/config/profiles");
-      const payload = (await response.json()) as ApiResponse<{ activePath: string; profiles: ConfigProfile[] }>;
-      if (!payload.ok || !payload.data) {
-        return;
-      }
-
-      setConfigProfiles(payload.data.profiles);
-      if (!configPath && payload.data.activePath) {
-        setConfigPath(payload.data.activePath);
-      }
-    } catch {
-      // Profiles are optional for the dashboard shell.
-    }
-  }
-
   async function refreshConfig(path = configPath) {
     setStatus("loading");
     setError(null);
 
     try {
       const query = path ? `?configPath=${encodeURIComponent(path)}` : "";
-      const response = await fetch(`/api/config${query}`);
+      const response = await apiFetch(`/api/config${query}`);
       const payload = (await response.json()) as ApiResponse<DashboardConfig>;
       if (!payload.ok || !payload.data) {
         throw new Error(payload.error ?? "Unable to load dashboard config");
       }
       setConfig(payload.data);
-      if (payload.data.configPath) {
-        setConfigPath(payload.data.configPath);
-        window.localStorage.setItem(CONFIG_PROFILE_KEY, payload.data.configPath);
-      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
@@ -318,25 +292,20 @@ export function App() {
     }
   }
 
-  async function switchConfigProfile(path: string) {
-    setConfigPath(path);
-    window.localStorage.setItem(CONFIG_PROFILE_KEY, path);
-    await refreshConfig(path);
-  }
-
   const runScrape = useCallback(async () => {
+    if (role === "viewer") return;
     setStatus("running");
     setError(null);
-    window.localStorage.setItem("dashboardSecret", secret);
+
 
     try {
-      const response = await fetch("/api/run", {
+      const response = await apiFetch("/api/run", {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          ...(secret ? { "x-dashboard-secret": secret } : {})
+
         },
-        body: JSON.stringify({ dryRun, configPath: configPath || undefined })
+        body: JSON.stringify({ dryRun, configPath, requestId: crypto.randomUUID() })
       });
       const payload = (await response.json()) as ApiResponse<RunResult>;
       if (!payload.ok || !payload.data) {
@@ -347,7 +316,7 @@ export function App() {
       const entry = createHistoryEntry(payload.data);
       setRunHistory((previous) => {
         const nextHistory = [entry, ...previous].slice(0, MAX_RUN_HISTORY);
-        saveRunHistory(nextHistory);
+
         return nextHistory;
       });
     } catch (caught) {
@@ -355,7 +324,7 @@ export function App() {
     } finally {
       setStatus("idle");
     }
-  }, [configPath, dryRun, secret]);
+  }, [configPath, dryRun, role]);
 
   async function validateConfig() {
     setValidating(true);
@@ -363,7 +332,7 @@ export function App() {
 
     try {
       const query = configPath ? `?configPath=${encodeURIComponent(configPath)}` : "";
-      const response = await fetch(`/api/config/validate${query}`);
+      const response = await apiFetch(`/api/config/validate${query}`);
       const payload = (await response.json()) as ApiResponse<ConfigValidationResult>;
       if (!payload.ok || !payload.data) {
         throw new Error(payload.error ?? "Config validation failed");
@@ -379,14 +348,14 @@ export function App() {
   async function testNotifier(type: TestableNotifierType) {
     setTestingNotifier(type);
     setError(null);
-    window.localStorage.setItem("dashboardSecret", secret);
+
 
     try {
-      const response = await fetch("/api/test-notifier", {
+      const response = await apiFetch("/api/test-notifier", {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          ...(secret ? { "x-dashboard-secret": secret } : {})
+
         },
         body: JSON.stringify({ type })
       });
@@ -414,7 +383,7 @@ export function App() {
     setNlRuleYaml(null);
 
     try {
-      const response = await fetch("/api/nl-rules/parse", {
+      const response = await apiFetch("/api/nl-rules/parse", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -457,7 +426,7 @@ export function App() {
 
     setDigestPreviewing(true);
     try {
-      const response = await fetch("/api/digest/preview", {
+      const response = await apiFetch("/api/digest/preview", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -504,24 +473,6 @@ export function App() {
         </div>
 
         <div className="action-row">
-          {configProfiles.length > 0 ? (
-            <label className="profile-field">
-              <Database size={16} aria-hidden="true" />
-              <select
-                aria-label="Config profile"
-                value={configPath || config?.configPath || ""}
-                onChange={(event) => void switchConfigProfile(event.target.value)}
-                disabled={isBusy}
-              >
-                {configProfiles.map((profile) => (
-                  <option key={profile.id} value={profile.path}>
-                    {profile.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-
           {config?.settings.quietHoursActive ? (
             <span className="quiet-hours-indicator" title="Live notifier sends are suppressed during quiet hours">
               <Moon size={16} aria-hidden="true" />
@@ -537,19 +488,6 @@ export function App() {
           >
             {darkMode ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
           </button>
-
-          {config?.secured ? (
-            <label className="secret-field">
-              <Shield size={16} aria-hidden="true" />
-              <input
-                aria-label="Dashboard secret"
-                type="password"
-                placeholder="Dashboard secret"
-                value={secret}
-                onChange={(event) => setSecret(event.target.value)}
-              />
-            </label>
-          ) : null}
 
           <div className="segmented" aria-label="Run mode">
             <button className={dryRun ? "active" : ""} type="button" onClick={() => setDryRun(true)}>
@@ -575,7 +513,7 @@ export function App() {
           <button className="icon-button" type="button" title="Refresh config" onClick={() => void refreshConfig()} disabled={isBusy}>
             <RefreshCw size={18} aria-hidden="true" />
           </button>
-          <button className="primary-button" type="button" onClick={runScrape} disabled={isBusy} title="Run scrape (Ctrl+Enter)">
+          <button className="primary-button" type="button" onClick={runScrape} disabled={isBusy || role==="viewer"} title="Run scrape (Ctrl+Enter)">
             {status === "running" ? <Loader2 className="spin" size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
             Run Scrape
           </button>
@@ -665,6 +603,11 @@ export function App() {
             </div>
           </div>
           <SourceHealthPanel health={runResult?.summary.sourceHealth ?? []} />
+          {runResult?.summary.samples?.length ? <details className="desk sample-preview"><summary>Inspect parsed samples · up to ten per source</summary>
+            <p>Held rows are shown for diagnosis. Check source health before relying on a reading.</p>
+            {runResult.summary.samples.map((row,i)=><div key={i}><b>{row.sourceId} · {row.title}</b><br/><small>Item {row.id}</small>
+            <p>{Object.entries(row).filter(([k])=>!["sourceId","title","id"].includes(k)).map(([k,v])=>k+" "+v).join(" · ")}</p></div>)}
+          </details> : null}
         </div>
 
         <div className="panel wide-panel">
@@ -695,7 +638,7 @@ export function App() {
           <div className="panel-heading">
             <div>
               <h2>Run History</h2>
-              <p>Last {MAX_RUN_HISTORY} runs stored locally</p>
+              <p>Last {MAX_RUN_HISTORY} runs in this session</p>
             </div>
             <History size={18} aria-hidden="true" />
           </div>
@@ -756,7 +699,7 @@ export function App() {
       ) : null}
 
       {sandboxOpen ? (
-        <SandboxModal rules={config?.rules ?? []} onClose={() => setSandboxOpen(false)} />
+        <SandboxModal profile={profile} rules={config?.rules ?? []} onClose={() => setSandboxOpen(false)} />
       ) : null}
     </main>
   );
@@ -1115,7 +1058,7 @@ function NlRulePanel({
   );
 }
 
-function SandboxModal({ rules, onClose }: { rules: DashboardRule[]; onClose: () => void }) {
+function SandboxModal({ rules, onClose, profile }: { profile:string; rules: DashboardRule[]; onClose: () => void }) {
   const [sampleType, setSampleType] = useState<"json" | "html">("json");
   const [sample, setSample] = useState('{\n  "title": "Travel guide",\n  "price": 20\n}');
   const [ruleName, setRuleName] = useState(rules[0]?.name ?? "");
@@ -1133,10 +1076,10 @@ function SandboxModal({ rules, onClose }: { rules: DashboardRule[]; onClose: () 
     setResult(null);
 
     try {
-      const response = await fetch("/api/sandbox/test", {
+      const response = await apiFetch("/api/sandbox/test", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ sample, sampleType, ruleName })
+        body: JSON.stringify({ sample, sampleType, ruleName, configPath:profile })
       });
       const payload = (await response.json()) as ApiResponse<typeof result>;
       if (!payload.ok || !payload.data) {
@@ -1394,24 +1337,6 @@ function StatusPill({ ok, label }: { ok: boolean; label?: string }) {
 
 function EmptyState({ label }: { label: string }) {
   return <div className="empty-state">{label}</div>;
-}
-
-function loadRunHistory(): RunHistoryEntry[] {
-  try {
-    const raw = window.localStorage.getItem(RUN_HISTORY_KEY);
-    if (!raw) {
-      return [];
-    }
-
-    const parsed = JSON.parse(raw) as RunHistoryEntry[];
-    return Array.isArray(parsed) ? parsed.slice(0, MAX_RUN_HISTORY) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveRunHistory(history: RunHistoryEntry[]): void {
-  window.localStorage.setItem(RUN_HISTORY_KEY, JSON.stringify(history));
 }
 
 function createHistoryEntry(result: RunResult): RunHistoryEntry {

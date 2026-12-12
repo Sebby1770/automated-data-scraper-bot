@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import type { DataItem } from "../types.js";
 import { toNumber } from "../utils/object.js";
@@ -32,7 +32,7 @@ export interface PriceHistoryUpdates {
 }
 
 export function createPriceHistoryStore(filePath = process.env.PRICE_HISTORY_FILE ?? "data/price-history.json"): PriceHistoryStore {
-  return new FilePriceHistoryStore(filePath);
+  return new PriceHistory(filePath);
 }
 
 export function extractNumericFields(item: DataItem, trackedFields: string[]): Array<{ field: string; value: number }> {
@@ -83,10 +83,16 @@ function parseHistoryKey(key: string): PriceHistoryEntry | undefined {
   return { sourceId, itemId, field, history: [] };
 }
 
-class FilePriceHistoryStore implements PriceHistoryStore {
+class PriceHistory implements PriceHistoryStore {
   private state: PriceHistorySnapshot | undefined;
 
-  constructor(private readonly filePath: string) {}
+  constructor(private readonly filePath?: string, seed: PriceHistoryEntry[] = []) {
+    if (!filePath) {
+      this.state = Object.fromEntries(seed.map(({ sourceId, itemId, field, history }) =>
+        [historyKey(sourceId, itemId, field), history.map((entry) => ({ ...entry }))]
+      ));
+    }
+  }
 
   async recordItems(items: DataItem[], fields: string[], observedAt = new Date().toISOString()): Promise<PriceHistoryUpdates> {
     const state = this.load();
@@ -97,13 +103,13 @@ class FilePriceHistoryStore implements PriceHistoryStore {
       for (const { field, value } of numericFields) {
         const key = historyKey(item.sourceId, item.id, field);
         const history = state[key] ?? [];
-        const last = history[history.length - 1];
-
-        if (last?.value === value && last.timestamp === observedAt) {
-          continue;
-        }
-
-        const nextHistory = [...history, { value, timestamp: observedAt }].slice(-MAX_PRICE_HISTORY_POINTS);
+        // Quotes can be polled many times before the market publishes a new point.
+        const timestamp = item.data.provider === "stooq"
+          ? String(item.data.quoteDate) + "T" + String(item.data.quoteTime)
+          : observedAt;
+        if (history.some((entry) => entry.timestamp === timestamp && entry.value === value)) continue;
+        const nextHistory = [...history.filter((entry) => entry.timestamp !== timestamp), { value, timestamp }]
+          .slice(-MAX_PRICE_HISTORY_POINTS);
         state[key] = nextHistory;
         updatedEntries.push({
           sourceId: item.sourceId,
@@ -114,7 +120,7 @@ class FilePriceHistoryStore implements PriceHistoryStore {
       }
     }
 
-    this.persist();
+    if (updatedEntries.length) this.persist();
     return {
       updated: updatedEntries.length,
       entries: updatedEntries
@@ -158,10 +164,12 @@ class FilePriceHistoryStore implements PriceHistoryStore {
       return this.state;
     }
 
+    if (!this.filePath) return {};
     const absolutePath = resolve(process.cwd(), this.filePath);
     try {
       this.state = JSON.parse(readFileSync(absolutePath, "utf8")) as PriceHistorySnapshot;
-    } catch {
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       this.state = {};
     }
 
@@ -169,69 +177,15 @@ class FilePriceHistoryStore implements PriceHistoryStore {
   }
 
   private persist(): void {
+    if (!this.filePath) return;
     const absolutePath = resolve(process.cwd(), this.filePath);
     mkdirSync(dirname(absolutePath), { recursive: true });
-    writeFileSync(absolutePath, `${JSON.stringify(this.state ?? {}, null, 2)}\n`);
+    const temporary = absolutePath + "." + process.pid + ".tmp";
+    writeFileSync(temporary, JSON.stringify(this.state ?? {}, null, 2) + "\n", { mode: 0o600 });
+    renameSync(temporary, absolutePath);
   }
 }
 
-class MemoryPriceHistoryStore implements PriceHistoryStore {
-  private readonly state: PriceHistorySnapshot = {};
-
-  async recordItems(items: DataItem[], fields: string[], observedAt = new Date().toISOString()): Promise<PriceHistoryUpdates> {
-    const updatedEntries: PriceHistoryEntry[] = [];
-
-    for (const item of items) {
-      const numericFields = extractNumericFields(item, fields);
-      for (const { field, value } of numericFields) {
-        const key = historyKey(item.sourceId, item.id, field);
-        const history = this.state[key] ?? [];
-        const nextHistory = [...history, { value, timestamp: observedAt }].slice(-MAX_PRICE_HISTORY_POINTS);
-        this.state[key] = nextHistory;
-        updatedEntries.push({
-          sourceId: item.sourceId,
-          itemId: item.id,
-          field,
-          history: nextHistory
-        });
-      }
-    }
-
-    return {
-      updated: updatedEntries.length,
-      entries: updatedEntries
-    };
-  }
-
-  getHistory(sourceId: string, itemId: string, field: string): PriceSnapshot[] {
-    return [...(this.state[historyKey(sourceId, itemId, field)] ?? [])];
-  }
-
-  getItemHistory(sourceId: string, itemId: string): Record<string, PriceSnapshot[]> {
-    const prefix = `${sourceId}::${itemId}::`;
-    const result: Record<string, PriceSnapshot[]> = {};
-
-    for (const [key, history] of Object.entries(this.state)) {
-      if (!key.startsWith(prefix)) {
-        continue;
-      }
-      result[key.slice(prefix.length)] = [...history];
-    }
-
-    return result;
-  }
-
-  snapshot(): PriceHistoryEntry[] {
-    return Object.entries(this.state).flatMap(([key, history]) => {
-      const parsed = parseHistoryKey(key);
-      if (!parsed) {
-        return [];
-      }
-      return [{ ...parsed, history: [...history] }];
-    });
-  }
-}
-
-export function createMemoryPriceHistoryStore(): PriceHistoryStore {
-  return new MemoryPriceHistoryStore();
+export function createMemoryPriceHistoryStore(seed: PriceHistoryEntry[] = []): PriceHistoryStore {
+  return new PriceHistory(undefined, seed);
 }

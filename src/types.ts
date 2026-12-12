@@ -8,7 +8,15 @@ export interface QuietHoursSettings {
   timezone?: "local" | string;
 }
 
+export interface SourceContract {
+  currency?: string;
+  minItems?: number;
+  requiredFields?: string[];
+  maxAgeMinutes?: number;
+}
+
 export interface BotSettings {
+  sourceContracts?: Record<string, SourceContract>;
   runIntervalSeconds: number;
   userAgent: string;
   requestTimeoutMs: number;
@@ -127,6 +135,8 @@ export type NotifierConfig =
     };
 
 export interface BotConfig {
+  policyRevision?: number;
+  policyHash?: string;
   settings: BotSettings;
   sources: SourceConfig[];
   rules: RuleConfig[];
@@ -159,6 +169,7 @@ export interface AlertAnomaly {
 }
 
 export interface Alert {
+  conditions?: {group:"all"|"any"; field:string; operator:RuleOperator; threshold?:number; matched:boolean}[];
   id: string;
   ruleName: string;
   sourceId: string;
@@ -174,6 +185,8 @@ export interface Alert {
 }
 
 export interface SourceHealth {
+  status?: "healthy" | "degraded" | "failed";
+  lastGoodAt?: string;
   sourceId: string;
   sourceLabel: string;
   lastFetchAt: string;
@@ -191,7 +204,37 @@ export interface PriceHistorySummary {
   }>;
 }
 
+export interface DeliveryReceipt {
+  messageId: string;
+  runId: string;
+  profile: string;
+  destination: string;
+  alertIds: string[];
+  status: "accepted" | "failed" | "unknown";
+  attempts: number;
+  updatedAt: string;
+  error?: string;
+}
+
+export interface SourceSample {
+  id: string;
+  sourceId: string;
+  title: string;
+  price?: number;
+  close?: number;
+  stock?: number;
+  currency?: string;
+}
+
 export interface RunSummary {
+  policyRevision?: number;
+  policyHash?: string;
+  samples?: SourceSample[];
+  runId?: string;
+  runMode?: "live" | "simulation";
+  profile?: string;
+  skipped?: "overlap" | "duplicate";
+  deliveries?: DeliveryReceipt[];
   startedAt: string;
   finishedAt: string;
   sourceCount: number;

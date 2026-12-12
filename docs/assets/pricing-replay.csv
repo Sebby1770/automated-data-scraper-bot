@@ -1,0 +1,101 @@
+Book,Price,Currency,Event,PriorGBP,AlternativeGBP,InStock,EditionMatch,Actionable,ReviewReason
+Field Notes,24.50,GBP,E001,42.00,32.00,Yes,Yes,Yes,Eligible
+City Atlas,18.75,GBP,E002,28.17,28.00,Yes,No,No,Wrong edition
+Paper Harbour,25.00,GBP,E003,33.52,29.00,Yes,Yes,Yes,Eligible
+The Index,23.50,GBP,E004,31.19,31.00,No,Yes,No,Unavailable
+The Long Coast,24.25,GBP,E005,31.45,25.00,Yes,Yes,No,Below required saving
+Night Tide,22.50,GBP,E006,27.10,27.00,Yes,Yes,Yes,Eligible
+Catalogue title 035,50.76,GBP,E050,53.57,52.56,Yes,Yes,No,Below required saving
+Reference volume 02,13.70,GBP,E008,22.99,20.70,Yes,Yes,Yes,Eligible
+Catalogue title 044,39.19,GBP,E059,46.00,40.99,Yes,Yes,No,Below required saving
+Catalogue title 051,53.54,GBP,E066,54.86,55.34,Yes,Yes,No,Below required saving
+Catalogue title 011,30.76,GBP,E026,40.38,32.56,Yes,Yes,No,Below required saving
+Catalogue title 056,53.22,GBP,E071,60.47,55.02,Yes,Yes,No,Below required saving
+Catalogue title 073,57.83,GBP,E088,66.23,59.63,Yes,Yes,No,Below required saving
+Reference volume 07,19.50,GBP,E013,25.57,26.50,Yes,Yes,Yes,Eligible
+Catalogue title 015,26.68,GBP,E030,31.70,28.48,Yes,Yes,No,Below required saving
+Reference volume 03,15.25,GBP,E009,23.50,22.25,Yes,Yes,Yes,Eligible
+Catalogue title 061,39.05,GBP,E076,46.38,40.85,Yes,Yes,No,Below required saving
+Catalogue title 052,47.38,GBP,E067,51.17,49.18,Yes,Yes,No,Below required saving
+Catalogue title 069,49.51,GBP,E084,53.17,51.31,Yes,Yes,No,Below required saving
+Catalogue title 028,56.13,GBP,E043,63.24,57.93,Yes,Yes,No,Below required saving
+Catalogue title 026,55.74,GBP,E041,57.48,57.54,Yes,Yes,No,Below required saving
+Catalogue title 047,56.19,GBP,E062,61.72,57.99,Yes,Yes,No,Below required saving
+Catalogue title 013,33.78,GBP,E028,35.64,35.58,Yes,Yes,No,Below required saving
+Catalogue title 029,54.72,GBP,E044,56.39,56.52,Yes,Yes,No,Below required saving
+Catalogue title 017,27.07,GBP,E032,30.24,28.87,Yes,Yes,No,Below required saving
+Catalogue title 065,60.38,GBP,E080,69.71,62.18,Yes,Yes,No,Below required saving
+Catalogue title 058,40.98,GBP,E073,46.41,42.78,Yes,Yes,No,Below required saving
+Catalogue title 036,35.59,GBP,E051,41.86,37.39,Yes,Yes,No,Below required saving
+Catalogue title 059,40.63,GBP,E074,47.92,42.43,Yes,Yes,No,Below required saving
+Catalogue title 031,35.11,GBP,E046,39.02,36.91,Yes,Yes,No,Below required saving
+Catalogue title 083,37.85,GBP,E098,41.82,39.65,Yes,Yes,No,Below required saving
+Catalogue title 074,61.15,GBP,E089,62.91,62.95,Yes,Yes,No,Below required saving
+Catalogue title 082,57.54,GBP,E097,60.89,59.34,Yes,Yes,No,Below required saving
+Catalogue title 072,57.73,GBP,E087,63.91,59.53,Yes,Yes,No,Below required saving
+Catalogue title 055,36.83,GBP,E070,42.64,38.63,Yes,Yes,No,Below required saving
+Catalogue title 040,57.91,GBP,E055,67.20,59.71,Yes,Yes,No,Below required saving
+Catalogue title 020,29.34,GBP,E035,38.57,31.14,Yes,Yes,No,Below required saving
+Catalogue title 048,53.31,GBP,E063,55.74,55.11,Yes,Yes,No,Below required saving
+Catalogue title 022,31.19,GBP,E037,38.13,32.99,Yes,Yes,No,Below required saving
+Catalogue title 041,54.56,GBP,E056,60.24,56.36,Yes,Yes,No,Below required saving
+Catalogue title 084,62.43,GBP,E099,65.64,64.23,Yes,Yes,No,Below required saving
+Catalogue title 053,41.98,GBP,E068,43.59,43.78,Yes,Yes,No,Below required saving
+Catalogue title 078,36.93,GBP,E093,44.94,38.73,Yes,Yes,No,Below required saving
+Catalogue title 019,32.54,GBP,E034,36.82,34.34,Yes,Yes,No,Below required saving
+Catalogue title 002,33.03,GBP,E017,39.50,34.83,Yes,Yes,No,Below required saving
+Catalogue title 003,31.99,GBP,E018,33.76,33.79,Yes,Yes,No,Below required saving
+Catalogue title 050,35.89,GBP,E065,38.27,37.69,Yes,Yes,No,Below required saving
+Catalogue title 075,64.10,GBP,E090,72.90,65.90,Yes,Yes,No,Below required saving
+Catalogue title 046,50.93,GBP,E061,57.25,52.73,Yes,Yes,No,Below required saving
+Catalogue title 060,49.02,GBP,E075,50.31,50.82,Yes,Yes,No,Below required saving
+Catalogue title 001,29.08,GBP,E016,34.12,30.88,Yes,Yes,No,Below required saving
+Catalogue title 066,46.60,GBP,E081,49.53,48.40,Yes,Yes,No,Below required saving
+Reference volume 09,20.00,GBP,E015,27.80,27.00,Yes,Yes,Yes,Eligible
+Catalogue title 070,43.57,GBP,E085,44.78,45.37,Yes,Yes,No,Below required saving
+Catalogue title 038,57.78,GBP,E053,65.32,59.58,Yes,Yes,No,Below required saving
+Catalogue title 039,58.76,GBP,E054,61.48,60.56,Yes,Yes,No,Below required saving
+Catalogue title 054,53.43,GBP,E069,61.49,55.23,Yes,Yes,No,Below required saving
+Catalogue title 067,43.04,GBP,E082,48.85,44.84,Yes,Yes,No,Below required saving
+Catalogue title 027,58.87,GBP,E042,67.27,60.67,Yes,Yes,No,Below required saving
+Catalogue title 018,30.14,GBP,E033,39.45,31.94,Yes,Yes,No,Below required saving
+Reference volume 01,12.75,GBP,E007,17.98,19.75,Yes,Yes,Yes,Eligible
+Catalogue title 010,26.74,GBP,E025,28.75,28.54,Yes,Yes,No,Below required saving
+Catalogue title 079,47.42,GBP,E094,52.94,49.22,Yes,Yes,No,Below required saving
+Catalogue title 033,63.60,GBP,E048,72.19,65.40,Yes,Yes,No,Below required saving
+Catalogue title 030,41.23,GBP,E045,42.70,43.03,Yes,Yes,No,Below required saving
+Catalogue title 077,36.16,GBP,E092,43.21,37.96,Yes,Yes,No,Below required saving
+Catalogue title 085,42.50,GBP,E100,49.27,44.30,Yes,Yes,No,Below required saving
+Catalogue title 025,28.25,GBP,E040,35.70,30.05,Yes,Yes,No,Below required saving
+Catalogue title 009,26.55,GBP,E024,31.44,28.35,Yes,Yes,No,Below required saving
+Catalogue title 006,29.37,GBP,E021,33.35,31.17,Yes,Yes,No,Below required saving
+Catalogue title 063,50.14,GBP,E078,58.38,51.94,Yes,Yes,No,Below required saving
+Catalogue title 071,54.50,GBP,E086,61.24,56.30,Yes,Yes,No,Below required saving
+Reference volume 04,16.50,GBP,E010,25.27,23.50,Yes,Yes,Yes,Eligible
+Catalogue title 004,30.05,GBP,E019,37.96,31.85,Yes,Yes,No,Below required saving
+Catalogue title 042,53.41,GBP,E057,62.13,55.21,Yes,Yes,No,Below required saving
+Catalogue title 014,32.36,GBP,E029,36.25,34.16,Yes,Yes,No,Below required saving
+Catalogue title 068,48.76,GBP,E083,50.22,50.56,Yes,Yes,No,Below required saving
+Catalogue title 049,39.21,GBP,E064,43.51,41.01,Yes,Yes,No,Below required saving
+Catalogue title 064,61.02,GBP,E079,69.13,62.82,Yes,Yes,No,Below required saving
+Catalogue title 080,53.28,GBP,E095,56.42,55.08,Yes,Yes,No,Below required saving
+Catalogue title 021,33.15,GBP,E036,42.80,34.95,Yes,Yes,No,Below required saving
+Catalogue title 024,29.33,GBP,E039,33.01,31.13,Yes,Yes,No,Below required saving
+Catalogue title 076,46.37,GBP,E091,54.23,48.17,Yes,Yes,No,Below required saving
+Reference volume 06,18.00,GBP,E012,27.73,25.00,Yes,Yes,Yes,Eligible
+Reference volume 05,17.20,GBP,E011,24.70,24.20,Yes,Yes,Yes,Eligible
+Reference volume 08,19.95,GBP,E014,22.60,26.95,Yes,Yes,Yes,Eligible
+Catalogue title 062,52.23,GBP,E077,54.45,54.03,Yes,Yes,No,Below required saving
+Catalogue title 008,34.05,GBP,E023,41.28,35.85,Yes,Yes,No,Below required saving
+Catalogue title 007,34.74,GBP,E022,43.15,36.54,Yes,Yes,No,Below required saving
+Catalogue title 037,40.95,GBP,E052,42.82,42.75,Yes,Yes,No,Below required saving
+Catalogue title 023,34.91,GBP,E038,38.82,36.71,Yes,Yes,No,Below required saving
+Catalogue title 057,55.24,GBP,E072,58.50,57.04,Yes,Yes,No,Below required saving
+Catalogue title 034,43.37,GBP,E049,47.41,45.17,Yes,Yes,No,Below required saving
+Catalogue title 045,38.35,GBP,E060,39.92,40.15,Yes,Yes,No,Below required saving
+Catalogue title 012,34.93,GBP,E027,43.05,36.73,Yes,Yes,No,Below required saving
+Catalogue title 032,48.98,GBP,E047,56.31,50.78,Yes,Yes,No,Below required saving
+Catalogue title 005,31.94,GBP,E020,40.09,33.74,Yes,Yes,No,Below required saving
+Catalogue title 043,42.74,GBP,E058,44.64,44.54,Yes,Yes,No,Below required saving
+Catalogue title 081,39.09,GBP,E096,44.15,40.89,Yes,Yes,No,Below required saving
+Catalogue title 016,25.73,GBP,E031,28.45,27.53,Yes,Yes,No,Below required saving

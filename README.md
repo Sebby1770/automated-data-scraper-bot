@@ -2,14 +2,36 @@
 
 [Visit the website and try the interactive watch desk](https://sebby1770.github.io/automated-data-scraper-bot/)
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/Sebby1770/automated-data-scraper-bot)
+[Open the buying demo](https://sebby1770.github.io/automated-data-scraper-bot/replay.html) · [Executive plan](strategy/Executive-plan.pdf) · [Pilot guide](strategy/PILOT.md) · [Recovery guide](strategy/RECOVERY.md)
+
 [![CI](https://github.com/Sebby1770/automated-data-scraper-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/Sebby1770/automated-data-scraper-bot/actions/workflows/ci.yml)
 ![Version](https://img.shields.io/badge/version-0.6.0-teal)
-![Node](https://img.shields.io/badge/node-%3E%3D20-339933)
+![Node](https://img.shields.io/badge/node-%3E%3D22.14-339933)
 
 Config-driven bot and visual dashboard for watching retail listings, housing feeds, stock quotes, and JSON APIs, then notifying you through Discord, Telegram, or Slack when a rule matches.
 
-It can run as a web app, a local long-lived process, a Docker container, a protected Vercel Cron endpoint, or an MCP tool server for Claude Desktop / Cursor.
+The public GitHub Pages site runs in your browser. The private buying desk runs on a persistent Node host. Use Node 24 for development and deployment. Keep that service behind HTTPS and limit network access to your team.
+
+## Try the buying decision
+
+The [synthetic catalogue](docs/assets/pricing-replay.csv) contains 100 offers. Compare each ceiling against the same 12 independently labelled opportunities. [Open a missed event](https://sebby1770.github.io/automated-data-scraper-bot/replay.html?limit=20&base=35&view=missed#E001) to see why the cheaper rule can cost a sale.
+
+| Ceiling | To review | Eligible found | Missed | Precision |
+| --- | ---: | ---: | ---: | ---: |
+| £35 | 40 | 12 | 0 | 30% |
+| £25 | 15 | 12 | 0 | 80% |
+| £20 | 10 | 9 | 3 | 90% |
+
+The numbers demonstrate the rules on fixed examples. Customer outcomes still need a measured pilot. Public review notes persist in that browser, so use fictitious examples. The calculator and failure walkthrough are simulations.
+
+```bash
+npm ci
+npm run replay -- --ceiling 25 --baseline 35 --summary
+npm run replay -- --benchmark
+npm run pilot
+```
+
+Replay uses the production rule evaluator and a fixed clock. The benchmark measures in-memory rule evaluation at three batch sizes. The pilot report requires separate operating evidence before it can recommend sponsor review.
 
 ## What It Does
 
@@ -33,13 +55,13 @@ It can run as a web app, a local long-lived process, a Docker container, a prote
 - Suppresses live notifier sends during configurable quiet hours while still recording alerts.
 - Exposes Prometheus metrics for scrape runs, alerts, sources, and last-run duration.
 - Retries HTTP requests with exponential backoff.
-- Supports persistent local state or Upstash Redis REST state for serverless deployments.
+- Stores review and delivery records in SQLite. Upstash Redis is optional for deduplication.
 - Exposes MCP tools for programmatic control from AI assistants.
 
 ## Quick Start
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -61,59 +83,48 @@ npx tsx src/index.ts init
 
 Then edit `config.yml`.
 
-## Visual Dashboard
+## Private workspace
 
-```bash
-npm run dev
+Run `npm run dev` and open [the local workspace](http://127.0.0.1:5173/). Development defaults to an administrator on loopback if credentials are unset. Start with **Example config** and **Load 15 sample cases**. The sample inbox is isolated from live cases and sends nothing. Reloading a protected dashboard requires signing in again.
+
+| Area | What to do |
+| --- | --- |
+| Reviews | Open a case, inspect the prior value, item, rule, timestamp and delivery status. Assign an owner, snooze for 24 hours, mark useful or dismiss with a reason. Refresh on a conflict. |
+| Policies | Enter a change reason, choose “Retail item below budget” and save a £25 draft. Expand the sample replay, review lost and gained cases, then publish or revert. Each revision replaces a single setting on the base file. A file change invalidates older drafts. |
+| Watch controls | Validate a profile and inspect the rule sandbox. Dry runs fetch approved data and show up to ten parsed rows per source. Live runs can notify configured destinations. Start the scheduler separately. |
+| Operations | Inspect freshness, skipped triggers, run history, feedback and delivery attempts. Pause new live runs or resume after a repair. An in-flight request may finish after a pause. |
+| Export JSON | Download the selected workspace and profile's cases, revisions and recent activity. Runs, receipts, attempts, skips and audit history show up to 200 each. Protect the export as private data. |
+
+Under **Policies**, validate a YAML export from the public watch desk. Only approved sources and mappings qualify for a network simulation. An administrator can transfer the travel book price ceiling to the matching example rule. The schedule, templates and destinations stay under server control. Other imports are previews. To repair a price selector, supply two redacted fragments with different expected values. Only a single class that passes both examples is eligible. Optional local ranking sends a list of passing classes to Ollama on loopback. Every change requires explicit publication.
+
+### Access and storage
+
+Copy `.env.example` to a private `.env` file. Set `DASHBOARD_SECRET` for a global administrator or supply `DASHBOARD_USERS` as a JSON array with one unique random token per person. Replace every placeholder below with a separate secret. Keep a global token unset when you only need scoped roles.
+
+```dotenv
+DASHBOARD_USERS='[{"name":"Buyer","workspace":"books","role":"operator","profiles":["config.example.yml"],"token":"REPLACE_WITH_RANDOM_TOKEN"}]'
+WATCH_WORKSPACE=books
 ```
 
-The dashboard calls the local API routes:
+Viewers can inspect and export their workspace. Operators can review cases, run approved profiles and retry failures. Scoped admins can pause schedules, reconcile unknown deliveries and publish changes. Process metrics and provider test sends require the global administrator. Profiles refer to files on the server. Give separate teams separate credential references and profiles if their destinations differ. Restrict CLI and MCP access to trusted operators on the host.
 
-```text
-GET  /api/config
-GET  /api/config/profiles
-GET  /api/config/validate
-GET  /api/health
-GET  /api/metrics
-POST /api/run
-POST /api/test-notifier
-POST /api/nl-rules/parse
-POST /api/sandbox/test
-POST /api/digest/preview
+All dashboard API routes except `/api/health` require a token in production. Send it as a bearer token or in `x-dashboard-secret`. Set the scheduler's `WATCH_WORKSPACE` and `CONFIG_PATH` to match the UI. Run a single installation with a persistent private `data/` directory. Keep the state, history and both SQLite files together. Old unscoped history belongs to the default workspace and `config.yml`. Other profiles use isolated files. The [recovery guide](strategy/RECOVERY.md) covers snapshot verification, restoration and retention.
+
+### Source quality and delivery
+
+A source with no usable items is held by default. Configure stricter checks under `settings`. A currency check needs an explicit currency field. A freshness check needs a source timestamp. Only set those checks when the feed provides the corresponding evidence.
+
+```yaml
+settings:
+  sourceContracts:
+    retail-demo-books:
+      minItems: 1
+      requiredFields: [title, price]
 ```
 
-Dashboard highlights in v0.5.0:
+A held feed adds no observations or price alerts. Healthy sources can continue. The dashboard shows the last good fetch and marks sources stale after twice the configured interval. If an approved provider refuses access, pause the watch and resolve access with its owner.
 
-- **Config profiles** — switch between `config.example.yml` and files in `configs/` via dropdown
-- **Dark mode** — toggle theme with persistence in browser `localStorage`
-- **Quiet hours indicator** — shows when live notifier sends are suppressed
-- **Grouped alerts** — expand/collapse alerts by rule name in run output
-- **Webhook notifier test** — send a test JSON payload to `WEBHOOK_URL`
-
-Dashboard highlights in v0.4.0:
-
-- **Natural language rules** — describe a rule in English, preview parsed YAML, copy to clipboard
-- **Rule sandbox** — paste JSON/HTML, pick a rule, see extracted fields and pass/fail conditions
-- **Price sparklines** — mini SVG charts with ↑ ↓ → trend indicators on alerts with history
-- **Anomaly badges** — highlights items where numeric fields deviate >20% from recent averages
-- **Digest preview** — preview batched alert summaries before enabling `digestMode` in config
-- **Validate config** button — surfaces warnings/errors before you run
-- **Rule builder** modal — compose a rule and copy YAML to your clipboard
-- **Notifier test** buttons — send a test alert to Discord, Telegram, or Slack
-- **Source health** panel — per-source item counts, timestamps, and errors from the latest run
-- Run history panel (last 10 runs, stored in browser `localStorage` as `scraperRunHistory`)
-- Export matched alerts as JSON or CSV
-- Rules table search/filter
-- `Ctrl+Enter` to run a scrape
-- Prominent run timestamps and duration in the output panel
-
-Manual runs default to dry-run mode, which shows matching alerts without sending notifications. Switch to live alerts in the dashboard when you want notification adapters to send.
-
-To protect manual runs and notifier tests on a deployed dashboard, set:
-
-```bash
-DASHBOARD_SECRET=your-long-random-secret
-```
+Live runs use leases and scoped trigger IDs. Give API retries the same `requestId`. A delivery receipt records provider acceptance separately from human review. Inspect **Operations** for any failed or unknown attempts. Retry failures after fixing the destination. For an unknown result, check the provider's records before confirming the outcome. An acknowledged destination is skipped on retry. Deduplication cannot guarantee exactly-once receipt across external systems.
 
 ## Natural Language Rules
 
@@ -297,52 +308,11 @@ rules:
 
 ## Docker
 
-Build and run with Docker Compose:
-
-```bash
-docker compose up --build
-```
-
-Open `http://localhost:5173`.
-
-Optional Redis profile (for Upstash-compatible REST env vars):
-
-```bash
-docker compose --profile redis up --build
-```
-
-Set `STATE_DRIVER=redis` and `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` in `.env` when using Redis-backed state.
+Create a private `.env` as described above, then run `docker compose up --build`. Open [the dashboard](http://127.0.0.1:5173/). The image runs as a non-root user. The named volume holds state. Mount your own profile read-only if needed. A local production build uses `npm run build` and `npm run app:start`. The browser smoke test runs with `npm run smoke:browser` after building. Set `CHROME_PATH` when Chrome is outside the standard location.
 
 ## Vercel Cron
 
-`vercel.json` schedules:
-
-```json
-{
-  "path": "/api/cron/scrape",
-  "schedule": "*/5 * * * *"
-}
-```
-
-Set these environment variables in Vercel:
-
-```bash
-CRON_SECRET=your-long-random-secret
-DASHBOARD_SECRET=optional-dashboard-secret
-CONFIG_PATH=config.example.yml
-DISCORD_WEBHOOK_URL=...
-SLACK_WEBHOOK_URL=...
-```
-
-For persistent deduplication on Vercel, add Upstash Redis and set:
-
-```bash
-UPSTASH_REDIS_REST_URL=...
-UPSTASH_REDIS_REST_TOKEN=...
-STATE_DRIVER=redis
-```
-
-Without Redis, serverless deployments may resend alerts after cold starts because local files are not durable.
+The repository includes an optional API adapter and a five-minute cron definition. Set a separate `CRON_SECRET` and dashboard credentials. The shared inbox requires the persistent Node service. A transient filesystem cannot safely coordinate live runs. Vercel live runs require persistent absolute paths for `OPERATIONS_FILE`, `PRICE_HISTORY_FILE` and `STATE_FILE` outside temporary storage. Without these, use dry runs. An Upstash dedupe store alone does not provide the operations ledger.
 
 ## Local Scheduler
 
@@ -382,7 +352,7 @@ Example response:
 ## Config Validation
 
 ```bash
-curl http://localhost:5173/api/config/validate
+curl -H "Authorization: Bearer $DASHBOARD_SECRET" http://localhost:5173/api/config/validate
 ```
 
 Returns warnings (missing env vars, empty rules) and errors (invalid references, schema issues).
@@ -390,7 +360,7 @@ Returns warnings (missing env vars, empty rules) and errors (invalid references,
 ## Prometheus Metrics
 
 ```bash
-curl http://localhost:5173/api/metrics
+curl -H "Authorization: Bearer $DASHBOARD_SECRET" http://localhost:5173/api/metrics
 ```
 
 Example output:
@@ -437,15 +407,11 @@ src/sandbox.ts          Rule sandbox evaluator
 src/anomaly.ts          Anomaly detection helpers
 src/state/price-history.ts  Numeric field history store
 api/cron/scrape.ts      Vercel Cron endpoint
-api/config.ts           Dashboard config endpoint
-api/config/validate.ts  Config validation endpoint
-api/health.ts           Health/version endpoint
-api/metrics.ts          Prometheus metrics endpoint
-api/run.ts              Manual scrape endpoint
-api/test-notifier.ts    Notifier test endpoint
-src/sources/            HTML, RSS, JSON, and stock source adapters
-src/rules.ts            Criteria engine and alert rendering
-src/notifiers/          Console, Discord, Telegram, Slack, Webhook adapters
+api/[...path].ts        Serverless adapter
+src/http-api.ts         Authenticated dashboard routes
+src/review-store.ts     Review decisions, audit and policy revisions
+src/state/operations.ts Run leases, outbox and receipts
+src/replay.ts           Fixed-clock catalogue evaluation
 configs/                Example config profiles for dashboard switching
 src/state/              File, memory, and Upstash Redis state
 config.example.yml      Example watchlist and rules

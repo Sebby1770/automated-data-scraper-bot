@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "../utils/http.js";
 import type { Alert } from "../types.js";
 import type { Notifier } from "./types.js";
 
@@ -11,7 +12,8 @@ export class TelegramNotifier implements Notifier {
 
   async send(alert: Alert): Promise<void> {
     const text = [alert.message, alert.url].filter(Boolean).join("\n");
-    const response = await fetch(`https://api.telegram.org/bot${this.botToken}/sendMessage`, {
+    const response = await fetchWithTimeout(`https://api.telegram.org/bot${this.botToken}/sendMessage`, {
+      timeoutMs: 10000,
       method: "POST",
       headers: {
         "content-type": "application/json"
@@ -24,8 +26,7 @@ export class TelegramNotifier implements Notifier {
     });
 
     if (!response.ok) {
-      const body = await response.text();
-      throw new Error(`Telegram notification failed with ${response.status} ${response.statusText}: ${body}`);
+      throw new Error(`Telegram notification failed with ${response.status} ${response.statusText}`);
     }
   }
 }

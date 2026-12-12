@@ -5,7 +5,7 @@
   "type": "module",
   "private": false,
   "engines": {
-    "node": ">=20"
+    "node": ">=22.14"
   },
   "scripts": {
     "app:build": "vite build && tsc -p tsconfig.json",
@@ -19,22 +19,28 @@
     "scrape:once": "tsx src/index.ts run",
     "scrape:watch": "tsx src/index.ts watch",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "replay": "tsx src/replay-cli.ts",
+    "pilot": "tsx src/pilot.ts",
+    "workspace": "tsx src/maintenance.ts",
+    "smoke:browser": "node scripts/browser-smoke.cjs",
+    "smoke:public": "node scripts/public-smoke.cjs"
   },
   "bin": {
-    "data-scraper-bot": "./dist/index.js"
+    "data-scraper-bot": "./dist/src/index.js"
   },
   "dependencies": {
     "cheerio": "^1.0.0",
-    "csv-parse": "^5.6.0",
+    "csv-parse": "^7.0.3",
     "dotenv": "^16.4.7",
     "express": "^5.2.1",
     "fast-xml-parser": "^5.8.0",
     "lucide-react": "^1.16.0",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
+    "undici": "^7.30.5",
     "yaml": "^2.6.1",
-    "zod": "^3.24.1"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",
@@ -43,11 +49,16 @@
     "@types/react": "^19.2.15",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.2",
+    "axe-core": "^4.14.1",
     "eslint": "^9.17.0",
+    "playwright-core": "^1.65.2",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.18.2",
     "vite": "^8.0.14",
     "vitest": "^4.1.7"
+  },
+  "overrides": {
+    "css-what": "8.1.0"
   }
 }

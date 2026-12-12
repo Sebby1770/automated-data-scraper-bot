@@ -57,7 +57,7 @@ export async function sendDigest(notifiers: Notifier[], alerts: Alert[], errors:
   }
 }
 
-function createDigestAlert(alerts: Alert[]): Alert {
+export function createDigestAlert(alerts: Alert[]): Alert {
   const matchedAt = new Date().toISOString();
   const message = formatDigest(alerts);
   const first = alerts[0];
