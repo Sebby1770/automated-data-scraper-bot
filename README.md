@@ -4,6 +4,8 @@
 
 [Open the buying demo](https://sebby1770.github.io/automated-data-scraper-bot/replay.html) · [Executive plan](strategy/Executive-plan.pdf) · [Pilot guide](strategy/PILOT.md) · [Recovery guide](strategy/RECOVERY.md)
 
+**Next six months** · [Growth plan](strategy/GROWTH.md) · [Executive brief](strategy/Growth-brief.pdf) · [Prioritised backlog](strategy/Growth-backlog.csv)
+
 [![CI](https://github.com/Sebby1770/automated-data-scraper-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/Sebby1770/automated-data-scraper-bot/actions/workflows/ci.yml)
 ![Version](https://img.shields.io/badge/version-0.6.0-teal)
 ![Node](https://img.shields.io/badge/node-%3E%3D22.14-339933)
