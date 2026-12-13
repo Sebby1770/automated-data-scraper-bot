@@ -5,6 +5,7 @@ import { z } from "zod";
 import { AccessError, type DashboardUser } from "./access.js";
 import { fixtureTime, readCatalogue, replay } from "./replay.js";
 import type { compareCatalogue } from "./policy-preview.js";
+import { importRequest, listOutcomes, outcomeSchema, parseOrders, reconcileOrders } from "./outcomes.js";
 import { stableHash } from "./utils/hash.js";
 import type { BotConfig, RunSummary } from "./types.js";
 
@@ -96,6 +97,7 @@ export class ReviewStore {
         PRIMARY KEY(workspace,profile));
       CREATE INDEX IF NOT EXISTS by_case_date ON cases(workspace,profile,created);
       CREATE INDEX IF NOT EXISTS by_event ON events(workspace,profile,seq);`);
+    this.db.exec(outcomeSchema);
   }
   close() {
     this.db.close();
@@ -289,6 +291,26 @@ export class ReviewStore {
   }
   log(user: Person, profile: string, action: string, detail: string) {
     this.audit(user, profile, action, detail);
+  }
+  outcomes(workspace: string, profile: string) {
+    return listOutcomes(this.db, workspace, profile);
+  }
+  importOutcomes(user: Person, profile: string, input: unknown) {
+    const request = importRequest.parse(input);
+    const rows = parseOrders(request.csv);
+    return this.tx(() => {
+      const result = reconcileOrders(this.db, user, profile, rows, request);
+      const changes = result.changes;
+      if (request.commit && changes && changes.inserted + changes.updated > 0) {
+        this.audit(
+          user,
+          profile,
+          "orders-import",
+          changes.inserted + " added · " + changes.updated + " updated · " + changes.unchanged + " unchanged",
+        );
+      }
+      return result;
+    });
   }
   list(workspace: string, profile: string) {
     const cases = this.db

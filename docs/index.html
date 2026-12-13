@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#131715" />
     <meta
       name="description"
-      content="Build a watch for prices, headlines and market quotes. Preview alert rules, choose notifications and download a ready-to-run Scraper Bot configuration."
+      content="Monitor prices and headlines, test your rules, compare delivered costs across suppliers and reconcile a sample invoice."
     />
     <link
       rel="canonical"
@@ -15,7 +15,7 @@
     <meta property="og:title" content="Scraper Bot — Watch desk" />
     <meta
       property="og:description"
-      content="Tune your rule. Preview the alert. Take your configuration home."
+      content="Follow a price alert from the first signal to the final invoice."
     />
     <meta property="og:type" content="website" />
     <meta
@@ -39,8 +39,8 @@
       type="font/woff2"
       crossorigin
     />
-    <link rel="stylesheet" href="./site.css" />
-    <script type="module" src="./site.js"></script>
+    <link rel="stylesheet" href="./site.css?v=quotes" />
+    <script type="module" src="./site.js?v=quotes"></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -51,7 +51,7 @@
           Bot</a
         >
         <nav aria-label="Main navigation">
-          <a href="#watch-desk">Watch desk</a><a href="#setup">Setup</a
+          <a href="#watch-desk">Watch desk</a><a href="./replay.html">Buying desk</a><a href="./quotes.html">Compare quotes</a
           ><a
             class="repo"
             href="https://github.com/Sebby1770/automated-data-scraper-bot"
@@ -66,7 +66,7 @@
           <div class="intro">
             <p class="eyebrow"><span class="signal-light" aria-hidden="true"></span> Open-source web monitor</p>
             <h1 id="headline">Catch the<br /><em>signal.</em></h1>
-            <p class="lead">Turn a price, headline or market move into an alert. Test a rule on your own data or replay a buying team’s day with 100 sample offers.</p>
+            <p class="lead">Track prices, headlines and market moves. Test a rule, investigate a price drop and see what you’d save after delivery.</p>
             <div class="hero-actions">
               <a class="button primary" href="#watch-desk">Open watch desk</a>
               <a class="button replay-link" href="./replay.html">Replay 100 offers</a>
@@ -83,6 +83,38 @@
               <a href="#watch-desk">Tune rule</a>
             </figcaption>
           </figure>
+        </div>
+      </section>
+
+      <section class="offer-strip" aria-labelledby="strip-title">
+        <div class="wrap offer-inner">
+          <div class="brief-title">
+            <svg viewBox="0 0 76 88" width="76" height="88" aria-hidden="true">
+              <g transform="rotate(-8 38 44)" stroke="#1a241c" stroke-width="1.7" stroke-linejoin="round">
+                <path fill="#fcfdf8" d="M9 5H63L68 11V82H14L9 77Z"/>
+                <path fill="#ff8247" d="M9 5H63V77H9Z"/>
+                <path d="M14 5V77M63 77L68 82M15 79H64" fill="none"/>
+                <path d="M22 16H50M22 22H46" stroke-width="4"/>
+                <circle cx="46" cy="43" r="9" fill="#dbff87"/>
+                <path d="M15 57L33 37L48 55L54 48L63 59V77H15Z" fill="#26392b"/>
+                <path d="M16 70Q32 52 45 63T63 70M16 75Q32 57 44 68T63 75" stroke="#f6f7e9" stroke-width="1.2" fill="none"/>
+              </g>
+            </svg>
+            <div><p class="mono">Sample order / Field Notes</p>
+              <h2 id="strip-title">Is the deal worth it?</h2>
+              <p>£24.50 + £15 delivery vs £32 delivered.</p>
+            </div>
+          </div>
+          <div class="strip-controls">
+            <span class="mono">Copies</span>
+            <div role="group" aria-label="Choose a sample quantity">
+              <button type="button" data-copies="1" aria-pressed="false">1</button>
+              <button type="button" data-copies="2" aria-pressed="false">2</button>
+              <button type="button" data-copies="10" aria-pressed="true">10</button>
+            </div>
+          </div>
+          <div class="strip-answer" aria-live="polite"><span class="mono" id="mini-label">Estimated saving</span><strong id="mini-total">£60.00</strong></div>
+          <a id="open-quote" class="button" href="./quotes.html?event=E001&amp;qty=10">Compare quotes <span aria-hidden="true">↗</span></a>
         </div>
       </section>
 

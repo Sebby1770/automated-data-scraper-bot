@@ -200,6 +200,7 @@ function inspect(row) {
     return li;
   }));
   el("permalink").href = replayUrl(row.event);
+  el("compare-quote").href = "./quotes.html?event=" + encodeURIComponent(row.event);
   el("copy-link").textContent = "Copy link";
   el("disposition").value = disposition(row.event);
   el("owner").value = data?.owner ?? "";

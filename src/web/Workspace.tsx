@@ -7,6 +7,7 @@ import {
   Inbox,
   LogOut,
   Radio,
+  ReceiptText,
   RefreshCw,
   SlidersHorizontal,
 } from "lucide-react";
@@ -14,6 +15,7 @@ import type { DeliveryReceipt, SourceHealth } from "../types.js";
 import type { PolicyChange } from "../review-store.js";
 import { App } from "./App.js";
 import { request, setCredential } from "./session.js";
+import { Outcomes } from "./Outcomes.js";
 import { Policy } from "./Policy.js";
 
 type User = { name: string; workspace: string; role: string };
@@ -82,6 +84,7 @@ export type Desk = {
 type Save = (action: string, body: unknown) => Promise<void>;
 const tabs = [
   ["Reviews", Inbox],
+  ["Outcomes", ReceiptText],
   ["Operations", Activity],
   ["Policies", SlidersHorizontal],
   ["Watch controls", Radio],
@@ -165,7 +168,7 @@ function Shell({ user, logout }: { user: User & Profiles; logout: () => void }) 
   const [profile, setProfile] = useState(
     user.profiles.find((p) => p.path === initial.get("profile"))?.path ?? user.activePath,
   );
-  const [section, setSection] = useState<string>("Reviews");
+  const [section, setSection] = useState<string>(initial.get("tab") === "outcomes" ? "Outcomes" : "Reviews");
   const [demo, setDemo] = useState(initial.get("mode") === "demo");
   const [id, select] = useState(location.hash.slice(1));
   const [refresh, bump] = useState(0);
@@ -181,7 +184,13 @@ function Shell({ user, logout }: { user: User & Profiles; logout: () => void }) 
     history.replaceState(
       null,
       "",
-      location.pathname + query + (section === "Reviews" && id ? "#" + encodeURIComponent(id) : ""),
+      location.pathname +
+        query +
+        (section === "Outcomes"
+          ? "&tab=outcomes"
+          : section === "Reviews" && id
+            ? "#" + encodeURIComponent(id)
+            : ""),
     );
   }, [query, id, section]);
   useEffect(() => {
@@ -199,11 +208,11 @@ function Shell({ user, logout }: { user: User & Profiles; logout: () => void }) 
       active = false;
     };
   }, [query, refresh, section]);
-  function changeSection(tab: string, sample = false) {
+  function changeSection(tab: string, sample = false, caseId = "") {
     setSection(tab);
     setDesk(undefined);
     setDemo(sample);
-    select("");
+    select(caseId);
     setNotice("");
     setError("");
     bump((x) => x + 1);
@@ -283,7 +292,7 @@ function Shell({ user, logout }: { user: User & Profiles; logout: () => void }) 
               key={tab}
               disabled={busy}
               aria-current={section === tab ? "page" : undefined}
-              onClick={() => changeSection(tab)}
+              onClick={() => changeSection(tab, demo && (tab === "Reviews" || tab === "Outcomes"))}
             >
               <Icon size={16} />
               {tab}
@@ -300,16 +309,16 @@ function Shell({ user, logout }: { user: User & Profiles; logout: () => void }) 
               <span className="eyebrow">{demo ? "Synthetic catalogue · isolated queue" : profile}</span>
               <h1>{section === "Reviews" ? "Review inbox" : section}</h1>
             </div>
-            {section === "Reviews" && (
-              <button disabled={busy} onClick={() => changeSection("Reviews", !demo)}>
-                {demo ? "Return to live" : "Sample inbox"}
+            {(section === "Reviews" || section === "Outcomes") && (
+              <button disabled={busy} onClick={() => changeSection(section, !demo)}>
+                {demo ? "Return to live" : section === "Outcomes" ? "Sample outcomes" : "Sample inbox"}
               </button>
             )}
             <button disabled={busy} onClick={() => bump((x) => x + 1)}>
               <RefreshCw size={15} />
               Refresh
             </button>
-            {desk && (
+            {desk && section !== "Outcomes" && (
               <button onClick={download}>
                 <Download size={15} />
                 Export JSON
@@ -330,7 +339,22 @@ function Shell({ user, logout }: { user: User & Profiles; logout: () => void }) 
           {desk && (
             <fieldset disabled={busy}>
               {desk.paused && <p className="problem">Live delivery is paused for this profile.</p>}
-              {section === "Reviews" && <Reviews key={query} {...{ desk, id, select, edit, demo, save }} />}
+              {section === "Reviews" && (
+                <Reviews
+                  key={query}
+                  {...{ desk, id, select, edit, demo, save }}
+                  onPurchase={(caseId) => changeSection("Outcomes", demo, caseId)}
+                />
+              )}
+              {section === "Outcomes" && (
+                <Outcomes
+                  key={query}
+                  {...{ query, edit, demo, refresh, setBusy }}
+                  cases={desk.cases}
+                  fromCase={id}
+                  onReview={(caseId) => changeSection("Reviews", demo, caseId)}
+                />
+              )}
               {section === "Operations" && <Operations {...{ desk, admin, edit, save }} />}
               {section === "Policies" && <Policy key={profile} {...{ desk, admin, save }} />}
             </fieldset>
@@ -347,7 +371,9 @@ function Reviews({
   edit,
   demo,
   save,
+  onPurchase,
 }: {
+  onPurchase: (caseId: string) => void;
   desk: Desk;
   id: string;
   select: (id: string) => void;
@@ -479,7 +505,7 @@ function Reviews({
             <Detail
               key={current.id + ":" + current.version}
               c={current}
-              {...{ edit, save, demo }}
+              {...{ edit, save, demo, onPurchase }}
               receipts={desk.deliveries.filter(
                 (d) => d.runId === current.run && d.alertIds.includes(current.alertId),
               )}
@@ -493,12 +519,14 @@ function Reviews({
   );
 }
 function Detail({
+  onPurchase,
   c,
   edit,
   save,
   demo,
   receipts,
 }: {
+  onPurchase: (caseId: string) => void;
   c: Case;
   edit: boolean;
   save: Save;
@@ -596,6 +624,10 @@ function Detail({
           </button>
           <button onClick={() => record("snoozed")}>Snooze 24h</button>
           <button onClick={() => record("open")}>Reopen</button>
+          <button onClick={() => onPurchase(c.id)}>
+            <ReceiptText size={15} />
+            Record purchase
+          </button>
         </div>
       )}
     </article>

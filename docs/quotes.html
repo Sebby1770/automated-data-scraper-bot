@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#131715">
+  <meta name="description" content="Compare two supplier quotes, see the cost of whole packs and delivery, then reconcile the result against a sample invoice.">
+  <title>Compare quotes · Scraper Bot</title>
+  <link rel="icon" type="image/png" href="./assets/mark.png">
+  <link rel="stylesheet" href="./site.css?v=quotes">
+  <link rel="stylesheet" href="./quotes.css">
+  <script type="module" src="./quotes.js"></script>
+</head>
+<body>
+  <a class="skip" href="#compare">Skip to comparison</a>
+  <header class="top"><div class="nav wrap">
+    <a class="brand" href="./"><img src="./assets/mark.png" width="34" height="34" alt="">Scraper Bot</a>
+    <nav aria-label="Main navigation">
+      <a href="./#watch-desk">Watch desk</a>
+      <a href="./replay.html">Buying desk</a>
+      <a href="./quotes.html" aria-current="page">Compare quotes</a>
+      <a class="repo" href="https://github.com/Sebby1770/automated-data-scraper-bot">GitHub</a>
+    </nav>
+  </div></header>
+  <main id="compare">
+    <div class="quote-head">
+      <div class="wrap intro-row">
+        <div>
+          <p class="eyebrow"><span class="signal-light"></span>Buying desk &nbsp; / &nbsp; Sample order</p>
+          <h1>Compare <em>quotes.</em></h1>
+        </div>
+        <p class="quote-lead">A lower price can disappear in delivery fees. Change the quantity to see when switching suppliers pays off.</p>
+      </div>
+    </div>
+    <p class="wrap" id="loading" role="status">Loading the sample catalogue…</p>
+    <noscript><p class="wrap">Enable JavaScript to compare these sample quotes.</p></noscript>
+    <div id="calculator" hidden>
+      <section class="wrap quote-frame" aria-label="Delivered cost comparison">
+        <div class="parameters">
+          <div class="flex between"><span class="mono">01 / Order details</span><button id="reset" type="button" class="plain">Reset example</button></div>
+          <label class="bookselect">Sample offer<select id="book-choice"></select></label>
+          <div class="quantity-row">
+            <label for="quantity">Copies needed</label>
+            <div class="stepper">
+              <button type="button" id="less" aria-label="One fewer copy">−</button>
+              <input id="quantity" type="number" value="10" min="1" max="100" step="1" required>
+              <button type="button" id="more" aria-label="One more copy">+</button>
+            </div>
+          </div>
+          <input id="range" type="range" min="1" max="100" value="10" aria-label="Adjust copies needed">
+          <p id="mobile-saving" aria-hidden="true"></p>
+          <div class="terms">
+            <span class="terms-caption">GBP</span><strong>Current</strong><strong>New offer</strong>
+            <span>Pack price</span>
+            <input aria-label="Current pack price in pounds" id="base-price" inputmode="decimal" value="32.00" maxlength="9">
+            <input aria-label="New pack price in pounds" id="offer-price" inputmode="decimal" value="24.50" maxlength="9">
+            <span>Copies per pack</span>
+            <input aria-label="Current copies per pack" id="base-pack" type="number" min="1" max="100" value="1" required>
+            <input aria-label="New copies per pack" id="offer-pack" type="number" min="1" max="100" value="1" required>
+            <span>Delivery</span>
+            <input aria-label="Current delivery in pounds" id="base-freight" inputmode="decimal" value="0.00" maxlength="9">
+            <input aria-label="New delivery in pounds" id="offer-freight" inputmode="decimal" value="15.00" maxlength="9">
+          </div>
+          <p class="checks" id="checks"></p>
+          <a id="review-link" href="./replay.html">See the original offer ↗</a>
+        </div>
+        <div class="monitor">
+          <div class="flex between"><span class="mono">02 / Delivered cost</span><span id="status" class="status">Estimate</span></div>
+          <div id="result" aria-live="polite" aria-atomic="true">
+            <h2 id="difference">£60.00</h2>
+            <p id="verdict"></p>
+          </div>
+          <div id="chart-area">
+            <div class="flex between chart-top"><span>Saving by quantity</span><span id="chart-selection"></span></div>
+            <div id="curve">
+              <svg id="chart" role="img" aria-labelledby="chart-title chart-desc"></svg>
+              <div class="target" aria-hidden="true" id="probe" hidden></div>
+            </div>
+            <p id="insight"></p>
+          </div>
+          <div id="holds" hidden><h3>Check the evidence</h3><ul id="issues"></ul><p>The comparison will resume when the quotes are complete and comparable.</p></div>
+          <div class="tallies">
+            <div><span>Current supplier</span><strong id="base-total"></strong><small id="base-count"></small></div>
+            <div><span>New offer</span><strong id="offer-total"></strong><small id="offer-count"></small></div>
+          </div>
+        </div>
+      </section>
+      <div class="wrap examples">
+        <span class="mono">Try a scenario</span>
+        <div class="flex">
+          <button type="button" data-preset="standard">10 copies</button>
+          <button type="button" data-preset="even">Break even</button>
+          <button type="button" data-preset="pack">Whole packs</button>
+          <button type="button" data-preset="edition">Wrong edition</button>
+          <button type="button" data-preset="freight">Missing delivery</button>
+        </div>
+      </div>
+      <section class="wrap reconcile" aria-labelledby="invoice-title">
+        <div class="invoice-actions">
+          <p class="mono">03 / Sample invoice</p>
+          <h2 id="invoice-title">What did you<br>actually <em>save?</em></h2>
+          <p>Reconcile the quote against a simulated final bill. Extra fees reduce the saving. A credit increases it.</p>
+          <label for="adjustment">Invoice adjustment in GBP</label>
+          <div class="flex">
+            <input id="adjustment" inputmode="decimal" value="5.00" maxlength="10" aria-describedby="fee-hint">
+            <button id="apply" class="button" type="button">Apply to invoice</button>
+          </div>
+          <p class="muted" id="fee-hint">Use a positive number for a fee or a minus sign for a credit.</p>
+          <p id="invoice-note" role="status"></p>
+          <div class="flex actions"><button class="plain" id="download" type="button">Export breakdown ↓</button><button class="plain" id="print" type="button">Print report</button></div>
+        </div>
+        <article class="paper" aria-label="Order breakdown">
+          <div class="paper-header"><div><span class="mono">Purchase summary</span><h3 id="receipt-title"></h3></div><span class="stamp" id="receipt-state">Quote</span></div>
+          <dl>
+            <div><dt id="product-line">Goods</dt><dd id="goods"></dd></div>
+            <div><dt>Delivery</dt><dd id="freight"></dd></div>
+            <div><dt>Invoice adjustment</dt><dd id="extras"></dd></div>
+            <div class="line-total"><dt id="paid-caption">New quote</dt><dd id="paid"></dd></div>
+            <div><dt>Current supplier</dt><dd id="previous"></dd></div>
+            <div class="balance"><dt id="balance-label">Estimated saving</dt><dd id="balance"></dd></div>
+          </dl>
+          <div class="paper-end"><span class="barcode" aria-hidden="true"></span><span class="mono" id="receipt-id"></span></div>
+        </article>
+      </section>
+      <section class="wrap notes"><div><h2>How it works<span class="period">.</span></h2><p>All 100 offers are synthetic. Changes stay on this page and never place an order.</p></div>
+        <div>
+          <details><summary>What counts as a saving?</summary><p>For each supplier, divide the quantity by copies per pack and round up to a whole pack. Multiply by the pack price, then add delivery once. Subtract the new total from the current total. Both quotes must use the same tax basis.</p></details>
+          <details><summary>Why does the graph have steps?</summary><p>Moving just past a pack boundary can mean paying for another full pack. Select “Whole packs” and change from six to seven copies to see the jump. You can pick a point on the chart or use the quantity controls.</p></details>
+          <details><summary>Why is a comparison on hold?</summary><p>An unavailable item, a different edition or an unknown charge makes the comparison unreliable. A blank charge means unknown. Enter 0 only when the supplier has confirmed it is free.</p></details>
+          <details><summary>Can I reconcile real purchases?</summary><p>Use the <a href="https://github.com/Sebby1770/automated-data-scraper-bot#purchase-outcomes">private Outcomes workspace</a> for order files, invoice revisions and audit history. The public calculator uses sample offers and retains no invoices.</p></details>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer><div class="wrap foot"><a class="brand" href="./"><img alt="" width="26" height="26" src="./assets/mark.png">Scraper Bot</a><a href="./replay.html">Buying desk</a><a href="./#watch-desk">Watch desk</a></div></footer>
+</body>
+</html>

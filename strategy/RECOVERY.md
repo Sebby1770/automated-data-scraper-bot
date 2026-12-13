@@ -48,7 +48,7 @@ npm run workspace -- prune --data data --days 30
 
 The first and last commands report eligible counts. Only `--apply` deletes records. Each invocation calculates its own UTC cutoff in 24-hour days.
 
-- In `review.sqlite`, cases and audit events expire by creation time, including open and snoozed cases. Rule revisions and current settings remain.
+- In `review.sqlite`, cases and audit events expire by creation time, including open and snoozed cases. Rule revisions and current settings remain. Backups include purchase lines and their invoice revisions. Pruning retains this purchase history even when a linked case expires. Agree on a separate retention period for purchase records and their backups before importing live orders.
 - In `operations.sqlite`, old runs need a summary, no unfinished messages and no unaccepted or recent receipts. Deleting a run removes associated messages and receipts, including its request deduplication history. Do not replay expired request IDs.
 - The two databases commit separately. If interrupted, inspect the preview again before retrying. Custom database names, JSON history, remote state and existing backups need their own retention procedures. Deleting a row does not guarantee physical erasure.
 

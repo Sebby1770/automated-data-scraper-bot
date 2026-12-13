@@ -6,6 +6,10 @@
 
 This proposal builds on [release e149ca1](https://github.com/Sebby1770/automated-data-scraper-bot/commit/e149ca18d11e22c35ed6c5ed639b8795c1599eb3) and the [original executive plan](Executive-plan.pdf). It assumes two engineers, a part-time designer, a buyer and a finance reviewer. The dates are planning estimates. The customer targets below still need validation. With one engineer, keep the order of work and extend the timeline.
 
+## Implementation update · 14 December 2026
+
+The [quote comparison](https://sebby1770.github.io/automated-data-scraper-bot/quotes.html) now covers all 100 sample offers. The [private desk](../README.md#purchase-outcomes) records order lines, compares quotes with invoices and reports weekly corrections and cancellations by currency. The next step is to reconcile a consented order file with a buyer and finance reviewer. The synthetic examples establish how the calculation works. Commercial impact still needs pilot evidence.
+
 ## 1. The product to build
 
 A buyer opens the desk on Monday and sees **which supplier offers are worth acting on before they expire**. For each one, the desk shows the comparable quote, quantity, delivery cost, data age and reason for the recommendation. On Friday, the buyer can show finance which purchases changed, how much they cost and which opportunities the rules missed.

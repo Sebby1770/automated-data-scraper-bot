@@ -12,6 +12,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force && mkdir -p data && chown node:node data
 COPY --from=build /app/dist/client ./dist/client
 COPY --from=build /app/dist/src ./dist/src
+COPY --from=build /app/dist/docs/landed-cost.js ./dist/docs/
 COPY config.example.yml vercel.json ./
 COPY configs/retail-watch.yml configs/stocks-watch.yml ./configs/
 COPY docs/assets/pricing-replay.csv ./docs/assets/

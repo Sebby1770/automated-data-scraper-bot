@@ -7,9 +7,9 @@
   <meta name="description" content="Replay 100 synthetic book offers. Compare alert policies, inspect missed opportunities and measure buying-team review time.">
   <title>Buying desk · Scraper Bot</title>
   <link rel="icon" href="./assets/mark.png" type="image/png">
-  <link rel="stylesheet" href="./site.css">
+  <link rel="stylesheet" href="./site.css?v=quotes">
   <link rel="stylesheet" href="./replay.css">
-  <script type="module" src="./replay.js"></script>
+  <script type="module" src="./replay.js?v=quotes"></script>
 </head>
 <body>
   <a class="skip" href="#queue">Skip to offers</a>
@@ -18,7 +18,7 @@
       <a class="brand" href="./"><img width="32" height="32" src="./assets/mark.png" alt="">Scraper Bot</a>
       <nav aria-label="Main navigation">
         <a href="./#watch-desk">Watch desk</a>
-        <a href="#impact">Value calculator</a>
+        <a href="./quotes.html">Compare quotes</a>
         <a class="repo" href="./assets/pricing-replay.csv" download>Source CSV</a>
       </nav>
     </div>
@@ -144,7 +144,7 @@
     </dl>
     <p id="saving"></p>
     <ul id="criteria"></ul>
-    <div class="case-links"><a id="permalink" href="#">Offer link</a><button id="copy-link" class="text-button" type="button">Copy link</button></div>
+    <div class="case-links"><a id="compare-quote" class="button" href="./quotes.html">Compare quotes ↗</a><a id="permalink" href="#">Offer link</a><button id="copy-link" class="text-button" type="button">Copy link</button></div>
     <form id="decision">
       <label>Review decision<select id="disposition"><option>Unreviewed</option><option>Useful</option><option>Assigned</option><option>Snoozed</option><option>Dismissed</option></select></label>
       <label id="assign-label" hidden>Assigned to<input id="owner" maxlength="80" autocomplete="off"></label>

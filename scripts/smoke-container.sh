@@ -27,3 +27,16 @@ curl -fsS -H "$auth" -H 'Content-Type: application/json' -d '{}' \
   "$base/api/review/demo?profile=config.example.yml" | jq -e '.ok'
 curl -fsS -H "$auth" "$base/api/review?profile=config.example.yml&mode=demo" | jq -e '.data.cases | length == 15'
 curl -fsS -H "$auth" "$base/api/review?profile=config.example.yml" | jq -e '.data.cases | length == 0'
+
+# Exercise the shared calculator in the production image and verify that a
+# preview alone leaves the ledger untouched.
+orders="$base/api/review/outcomes"
+scope='profile=config.example.yml&mode=demo'
+test "$(curl -sS -o /dev/null -w '%{http_code}' "$orders?$scope")" = 401
+jq -Rs '{csv: ., commit: false}' <<'CSV' |
+Source,Order,Line,Revision,CaseID,Title,Product,Quantity,Currency,BaselineUnit,BaselinePack,BaselineFreight,OfferUnit,OfferPack,OfferFreight,Invoice,InvoiceTotal,Cancelled
+Demo,PO-100,1,1,,Field Notes,BOOK-01,10,GBP,32.00,1,0,24.50,1,15.00,INV-100,265.00,No
+CSV
+  curl -fsS -H "$auth" -H 'Content-Type: application/json' --data-binary @- "$orders/import?$scope" |
+  jq -e '.data.totals[0].verified == 5500 and .data.changes.inserted == 1'
+curl -fsS -H "$auth" "$orders?$scope" | jq -e '.data.lines | length == 0'

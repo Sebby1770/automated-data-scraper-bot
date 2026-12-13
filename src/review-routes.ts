@@ -66,15 +66,32 @@ export function mountReview(app: Express) {
       throw new AccessError(409, "Use the persistent Node installation for the shared review queue.");
     const readOnly = req.method === "GET" || req.method === "HEAD";
     if (!readOnly && user.role === "viewer") throw new AccessError(403, "Operator access required.");
-    if (!readOnly && !["/case", "/retry", "/demo"].includes(req.path) && user.role !== "admin")
+    if (
+      !readOnly &&
+      !["/case", "/retry", "/demo", "/outcomes/import"].includes(req.path) &&
+      user.role !== "admin"
+    )
       throw new AccessError(403, "Administrator access required.");
     const demo = req.query.mode === "demo";
-    if (demo && !["/", "/case", "/demo"].includes(req.path))
+    if (demo && !["/", "/case", "/demo", "/outcomes", "/outcomes/import"].includes(req.path))
       throw new AccessError(400, "Choose a live profile.");
     res.locals.profile = profileFor(user, req.query.profile);
     res.locals.caseProfile = res.locals.profile + (demo ? "::demo" : "");
     res.set("Cache-Control", "no-store");
     next();
+  });
+  router.get("/outcomes", (req, res) => {
+    const { user, caseProfile } = res.locals;
+    const data = reviewStore().outcomes(user.workspace, caseProfile);
+    if (req.query.export === "1") {
+      reviewStore().log(user, caseProfile, "orders-export", data.lines.length + " order lines");
+      res.attachment("purchase-outcomes.json");
+    }
+    res.json({ ok: true, data });
+  });
+  router.post("/outcomes/import", (req, res) => {
+    const { user, caseProfile } = res.locals;
+    res.json({ ok: true, data: reviewStore().importOutcomes(user, caseProfile, req.body) });
   });
   router.get("/", (req, res) => {
     const { user, profile } = res.locals;

@@ -11,6 +11,8 @@
 !configs/retail-watch.yml
 !configs/stocks-watch.yml
 !docs/
+!docs/landed-cost.js
+!docs/landed-cost.d.ts
 !docs/assets/
 !docs/assets/pricing-replay.csv
 !src/

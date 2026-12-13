@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-/* global require, __dirname, console, process, URL, setTimeout, clearTimeout, window, document, requestAnimationFrame, localStorage, sessionStorage */
+/* global require, __dirname, Buffer, console, process, URL, setTimeout, clearTimeout, window, document, requestAnimationFrame, localStorage, sessionStorage */
 // Build first. Playwright finds installed Google Chrome on Windows, macOS and Linux.
 // Set CHROME_PATH to use a specific Chrome or Chromium executable.
 const assert = require("node:assert/strict");
@@ -61,7 +61,7 @@ async function audit(page, screen) {
 
 async function exercise(page, origin) {
   const errors = [];
-  const allowedPosts = new Set(["demo", "case", "pause", "revisions", "activate", "repair"]
+  const allowedPosts = new Set(["demo", "case", "pause", "revisions", "activate", "repair", "outcomes/import"]
     .map(action => "/api/review/" + action));
   page.on("pageerror", error => errors.push(error.name));
   page.on("response", response => {
@@ -114,7 +114,89 @@ async function exercise(page, origin) {
   assert.equal(exported.cases.length, 15);
   assert.ok(exported.cases.some(c => c.review.note === note && c.review.status === "assigned"));
 
+  await click("Outcomes");
+  await click("Preview 3 sample orders");
+  await wait("Check the changes");
+  await wait("3 new · 0 revised · 0 unchanged. Nothing has been saved.");
+  await audit(page, "purchase preview");
+  await click("Apply 3 changes");
+  await wait("3 of 3 lines");
+  await page.locator(".outcome-list button").filter({ hasText: "Field Notes" }).click();
+  await page.locator(".outcome-metric.verified b").filter({ hasText: "£55.00" }).waitFor();
+  await audit(page, "purchase ledger");
+  await click("Correct invoice");
+  await fill("Invoice total", "267.00");
+  await click("Preview invoice");
+  await click("Apply 1 change");
+  await page.locator(".outcome-metric.verified b").filter({ hasText: "£53.00" }).waitFor();
+  await page.locator(".outcome-detail summary").click();
+  await wait("Revision 1 · Verified · £55.00");
+  await page.locator(".outcome-weeks > summary").click();
+  await page.locator(".outcome-week > summary").first().click();
+  await wait("Correction · Field Notes");
+  await wait("−£2.00");
+  await audit(page, "weekly reconciliation");
+  await page.locator(".outcome-movement button").first().click();
+  const report = page.waitForEvent("download");
+  await click("Export all CSV");
+  const csv = fs.readFileSync(await (await report).path(), "utf8");
+  assert.match(csv, /VerifiedSaving/);
+  assert.match(csv, /"INV-01","267.00"/);
+  await click("Open case E001");
+  await page.locator("#detail h2").filter({ hasText: "Field Notes" }).waitFor();
+  await click("Record purchase");
+  await wait("New order line");
+  assert.equal(await page.getByLabel("Product title").inputValue(), "Field Notes");
+  await fill("Order ID", "QA-42");
+  await click("Preview order");
+  await click("Apply 1 change");
+  await wait("4 of 4 lines");
+  await click("Cancel line");
+  await click("Preview cancellation");
+  await click("Apply 1 change");
+  await page.locator(".outcome-detail .cancelled").waitFor();
+  await click("Import CSV");
+  const template = page.waitForEvent("download");
+  await click("Download CSV template");
+  const header = fs.readFileSync(await (await template).path(), "utf8");
+  const upload = () => page.getByLabel("Purchase CSV").setInputFiles({
+    name: "test-orders.csv", mimeType: "text/csv",
+    buffer: Buffer.from(header + "Supplier,PO-CA,2,1,,=SUM(1),X8,5,AUD,10,1,0,8,1,0,,,No,X8,AUD,Yes,Yes")
+  });
+  await upload();
+  await click("Apply 1 change");
+  await wait("5 of 5 lines");
+  assert.equal(await page.locator(".outcome-total").count(), 2);
+  await click("Import CSV");
+  await upload();
+  await wait("0 new · 0 revised · 1 unchanged. Nothing has been saved.");
+  assert.equal(await page.getByRole("button", { name: /Apply .*change/ }).count(), 0);
+  await click("Back to edit");
+  await page.getByLabel("Purchase CSV").setInputFiles({
+    name: "late-freight.csv", mimeType: "text/csv",
+    buffer: Buffer.from(header + [
+      "Supplier,PO-NEW,1,1,,Almanac,X9,5,GBP,10,1,0,8,1,,,,No,X9,GBP,Yes,Yes",
+      "Supplier,PO-NEW,1,2,,Almanac,X9,5,GBP,10,1,0,8,1,,INV-22,43.00,No,X9,GBP,Yes,Yes"
+    ].join("\r\n"))
+  });
+  await wait("1 new · 1 revised · 0 unchanged. Nothing has been saved.");
+  const changes = page.locator(".outcome-change");
+  assert.equal(await changes.count(), 2);
+  assert.match(await changes.first().innerText(), /Revision 1/);
+  assert.match(await changes.last().innerText(), /Revision 2/);
+  await click("Apply 2 changes");
+  await click("Complete costs");
+  await fill("Offer freight", "3.00");
+  await click("Preview missing costs");
+  await click("Apply 1 change");
+  await page.locator(".outcome-metric.verified b").filter({ hasText: "£7.00" }).waitFor();
+  const safeDownload = page.waitForEvent("download");
+  await click("Export all CSV");
+  assert.ok(fs.readFileSync(await (await safeDownload).path(), "utf8").includes('"' + "'=SUM(1)" + '"'));
   await click("Return to live");
+  await wait("No purchases recorded");
+  assert.equal(await page.locator(".outcome-list").count(), 0);
+  await click("Reviews");
   await wait("No live cases yet");
   await click("Operations");
   await click("Pause live delivery");

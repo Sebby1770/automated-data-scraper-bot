@@ -2,6 +2,8 @@
 
 [Visit the website and try the interactive watch desk](https://sebby1770.github.io/automated-data-scraper-bot/)
 
+[Compare supplier quotes](https://sebby1770.github.io/automated-data-scraper-bot/quotes.html) · [Track purchase outcomes](#purchase-outcomes)
+
 [Open the buying demo](https://sebby1770.github.io/automated-data-scraper-bot/replay.html) · [Executive plan](strategy/Executive-plan.pdf) · [Pilot guide](strategy/PILOT.md) · [Recovery guide](strategy/RECOVERY.md)
 
 **Next six months** · [Growth plan](strategy/GROWTH.md) · [Executive brief](strategy/Growth-brief.pdf) · [Prioritised backlog](strategy/Growth-backlog.csv)
@@ -34,6 +36,30 @@ npm run pilot
 ```
 
 Replay uses the production rule evaluator and a fixed clock. The benchmark measures in-memory rule evaluation at three batch sizes. The pilot report requires separate operating evidence before it can recommend sponsor review.
+
+## Purchase outcomes
+
+Open [Field Notes](https://sebby1770.github.io/automated-data-scraper-bot/quotes.html?event=E001&qty=10) and change the quantity. At £24.50 each plus £15 delivery, one copy costs £7.50 more than the current supplier's £32 delivered price. Two copies break even. Ten save £60. Apply the £5 fee to see the invoice saving fall to £55. Select a point on the chart or edit pack sizes to see where that decision changes. The public demo uses synthetic offers and can print or export the comparison locally.
+
+To record purchases, start the [private workspace](#private-workspace). In **Reviews**, load the 15 sample cases. Under **Outcomes**, preview three sample orders and apply them. One invoice verifies £55 against the sample baseline, another £8 is pending and a different edition is held for review. Sample data stays separate from the live profile.
+
+### Record a purchase
+
+Operators and administrators can use **Add order line** or download the template under **Import CSV**. Preview the impact before applying. Each file can contain up to 500 lines and 96 KiB. This example uses the required columns.
+
+```csv
+Source,Order,Line,Revision,CaseID,Title,Product,Quantity,Currency,BaselineUnit,BaselinePack,BaselineFreight,OfferUnit,OfferPack,OfferFreight,Invoice,InvoiceTotal,Cancelled
+Demo,PO-100,1,1,,Field Notes,BOOK-01,10,GBP,32.00,1,0,24.50,1,15.00,INV-100,265.00,No
+```
+
+- Enter the price **per pack** in each Unit column. The calculator rounds each supplier's pack count up and adds freight once per line. Allocate shared charges across lines before import. Enter 0 for free freight and leave unknown costs blank.
+- Use the same product and currency for comparable quotes. Optional columns `OfferProduct` and `OfferCurrency` default to the baseline. `BaselineAvailable` and `OfferAvailable` default to Yes. Enter No for unavailable stock. Missing costs, mismatches and unavailable stock keep the line out of savings.
+- Use an existing CaseID from the same inbox or leave it blank. Source, Order and Line identify a purchase within that workspace and profile. New lines start at revision 1. Repeat imports of identical evidence have no effect. If another operator changes the ledger after preview, preview again.
+- Leave both invoice fields blank for an estimate. To correct the example, submit revision 2 with InvoiceTotal 270.00. The saving becomes £50. Revision 3 with Cancelled set to Yes reverses the remaining £50 and closes the line. Known quote terms and the case link stay fixed.
+
+If freight evidence arrives late, use **Complete costs**. Save it in a separate revision from any invoice change. The history retains the original incomplete quote.
+
+**Verified** means the baseline delivered cost minus the invoice total supplied by the operator. The desk does not independently authenticate invoices. Each currency (AUD, EUR, GBP or USD) has its own totals. Weekly reconciliation shows the change by revision save time, Monday through Sunday UTC. Open a movement to see its order and earlier revisions. Exported files and [backups](strategy/RECOVERY.md) may contain private purchase data.
 
 ## What It Does
 
@@ -92,6 +118,7 @@ Run `npm run dev` and open [the local workspace](http://127.0.0.1:5173/). Develo
 | Area | What to do |
 | --- | --- |
 | Reviews | Open a case, inspect the prior value, item, rule, timestamp and delivery status. Assign an owner, snooze for 24 hours, mark useful or dismiss with a reason. Refresh on a conflict. |
+| Outcomes | Record purchases, reconcile invoices, inspect weekly changes and export order lines. See [purchase outcomes](#purchase-outcomes). |
 | Policies | Enter a change reason, choose “Retail item below budget” and save a £25 draft. Expand the sample replay, review lost and gained cases, then publish or revert. Each revision replaces a single setting on the base file. A file change invalidates older drafts. |
 | Watch controls | Validate a profile and inspect the rule sandbox. Dry runs fetch approved data and show up to ten parsed rows per source. Live runs can notify configured destinations. Start the scheduler separately. |
 | Operations | Inspect freshness, skipped triggers, run history, feedback and delivery attempts. Pause new live runs or resume after a repair. An in-flight request may finish after a pause. |

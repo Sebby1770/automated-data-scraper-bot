@@ -14,6 +14,7 @@ import {
   restoreState,
   resultsCsv,
 } from "./watch-model.js";
+import { calculateOutcome, formatMoney } from "./landed-cost.js";
 import { createRuleComparison } from "./compare.js";
 import { createReadingInput } from "./reading-input.js";
 
@@ -402,3 +403,21 @@ byId("copy").hidden = false;
 byId("run-modes").hidden = false;
 byId("copy-install").hidden = false;
 byId("hero-reading").hidden = false;
+
+
+// The landing example and private order ledger use the same cost rules.
+const sampleButtons = document.querySelectorAll("[data-copies]");
+function showSample(quantity) {
+  const shared = { currency: "GBP", product: "E001", pack: 1, available: true };
+  const { estimated } = calculateOutcome({
+    quantity, baseline: { ...shared, unit: 3200, freight: 0 },
+    offer: { ...shared, unit: 2450, freight: 1500 },
+  });
+  for (const button of sampleButtons) button.setAttribute("aria-pressed", String(Number(button.dataset.copies) === quantity));
+  byId("mini-label").textContent = estimated < 0 ? "Extra cost" : estimated === 0 ? "Break-even" : "Estimated saving";
+  byId("mini-total").textContent = formatMoney(Math.abs(estimated), "GBP");
+  byId("mini-total").classList.toggle("at-loss",estimated < 0);
+  byId("open-quote").href = "./quotes.html?event=E001&qty=" + quantity;
+}
+for (const button of sampleButtons) button.addEventListener("click", () => showSample(Number(button.dataset.copies)));
+showSample(10);
