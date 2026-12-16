@@ -21,6 +21,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "replay": "tsx src/replay-cli.ts",
+    "snapshots": "node scripts/check-snapshots.mjs",
     "pilot": "tsx src/pilot.ts",
     "workspace": "tsx src/maintenance.ts",
     "smoke:browser": "node scripts/browser-smoke.cjs",

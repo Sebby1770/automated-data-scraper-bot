@@ -2,6 +2,7 @@
 /* global require, __dirname, console, process, URL, window, document, requestAnimationFrame */
 // Run without arguments for an isolated local check, or supply the GitHub Pages root URL.
 const assert = require("node:assert/strict");
+const { Buffer } = require("node:buffer");
 const { once } = require("node:events");
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
@@ -10,7 +11,10 @@ const express = require("express");
 const { chromium } = require("playwright-core");
 
 async function audit(page, screen) {
-  await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+  // Run the bundled checker through Playwright. The lab disallows inline script tags.
+  if (!(await page.evaluate(() => Boolean(window.axe)))) {
+    await page.evaluate(readFileSync(require.resolve("axe-core/axe.min.js"), "utf8"));
+  }
   for (const width of [1440, 320]) {
     await page.setViewportSize({ width, height: 960 });
     const result = await page.evaluate(async () => {
@@ -29,6 +33,103 @@ async function audit(page, screen) {
   console.log("Passed desktop and mobile layout and accessibility checks for " + screen);
 }
 
+async function exerciseLab(page) {
+  const click = selector => page.locator(selector).click();
+  const text = selector => page.locator(selector).textContent();
+  const decision = async expected => assert.equal((await text("#decision")).trim(), expected);
+  const file = (name, mimeType, contents) => ({ name, mimeType, buffer: Buffer.from(contents) });
+  await click("#open-lab");
+  await page.locator("#review").waitFor();
+  await decision("Hold for review");
+  assert.equal(await text("#record-total"), "29");
+  assert.match(await text("#flags"), /Price/);
+  assert.match(await text("#flags"), /duplicate/i);
+  await audit(page, "source lab");
+  await click("#gaps");
+  assert.equal(await page.locator("#list button").count(), 1);
+  assert.match(await text("#detail-title"), /Camp Lantern/);
+  assert.equal(await text("#values .blank"), "Blank");
+  await click("#inspect");
+  assert.equal(await page.locator("#list button").count(), 3);
+  await click('[data-group="removed"].meter');
+  assert.equal(await page.locator("#list button").count(), 2);
+  await page.emulateMedia({ media: "print" });
+  assert.equal(await page.locator("#field-panel").isVisible(), true);
+  assert.equal(await page.locator("#record-panel").isVisible(), false);
+  assert.match(await text("#summary"), /Changed 5/);
+  await page.emulateMedia({ media: "screen" });
+
+  const status = page.locator("#status");
+  await status.selectOption("invalid");
+  assert.equal(await page.locator("#list button").count(), 3);
+  await status.selectOption("changed");
+  await page.locator("#search").fill("overland");
+  const match = page.locator("#list button");
+  await match.click();
+  assert.match(await text("#detail-title"), /Overland 2P Tent/);
+  const prices = await page.locator("#values tr").filter({ hasText: "Price" }).locator("td").allTextContents();
+  assert.deepEqual(prices.map(price => price.trim()), ["349.00", "299.00"]);
+
+  // The export includes the whole comparison even when the view is filtered.
+  const download = page.waitForEvent("download");
+  await click("#export");
+  const rows = parse(readFileSync(await (await download).path(), "utf8"), { columns: true });
+  assert.equal(rows.length, 29);
+  assert.equal(rows.filter(r => r.Status === "changed").length, 5);
+  assert.equal(rows.filter(r => r.ID === "TR-1008" && r.Status === "invalid").length, 3);
+  assert.equal(rows.find(r => r.ID === "TR-1003")["After Price"], "");
+  await click('[data-case="clean"]');
+  await decision("Checks passed");
+  await click('[data-case="schema"]');
+  await decision("Hold for review");
+  assert.match(await text("#flags"), /Warehouse/);
+  await click("#show-fields");
+  await page.locator("#field-grid").waitFor();
+  assert.match(await text("#field-grid"), /Warehouse/);
+  await audit(page, "field health");
+  await click("#show-records");
+  await page.locator("#record-panel").waitFor();
+
+  await click("#import");
+  await page.locator("#loader").waitFor();
+  await audit(page, "local comparison dialog");
+  const requests = [];
+  const track = req => requests.push(req.resourceType());
+  page.on("request", track);
+  const marker = "<b data-test-cell>Private sample</b>";
+  const before = "Code,Title,Value\nP1,Local,4";
+  const after = JSON.stringify([{ Code: "P1", Title: marker, Value: 5 }]);
+  await page.locator("#before-file").setInputFiles(file("past.csv", "text/csv", before));
+  await page.locator("#after-file").setInputFiles(file("now.json", "application/json", after));
+  await page.locator("#identity").selectOption("Code");
+  await click("#reverse");
+  await page.locator("#identity").selectOption("Code");
+  await click("#apply");
+  await page.locator("#own").waitFor();
+  await decision("Checks passed");
+  assert.equal(await text("#record-total"), "1");
+  const titles = page.locator("#values tr").filter({ hasText: "Title" }).locator("td");
+  assert.deepEqual((await titles.allTextContents()).map(t => t.trim()), [marker, "Local"]);
+  assert.equal(await page.locator("[data-test-cell]").count(), 0);
+  const persisted = await page.evaluate(value => {
+    const stores = [window.localStorage, window.sessionStorage];
+    return stores.some(storage => JSON.stringify(storage).includes(value));
+  }, "Private sample");
+  assert.equal(persisted, false);
+  page.off("request", track);
+  assert.deepEqual(requests, [], "Comparing local exports must not initiate any requests");
+  await click("#clear");
+  await page.locator("#samples").waitFor();
+  assert.doesNotMatch(await text("body"), /Private sample/);
+  await click("#import");
+  assert.equal(await page.locator("#before-text").inputValue(), "");
+  assert.equal(await page.locator("#after-text").inputValue(), "");
+  await page.locator("#before-text").fill(before);
+  await page.locator("#after-text").fill("Other,Amount\nP1,8");
+  assert.equal(await page.locator("#apply").isDisabled(), true);
+  await click("#cancel");
+}
+
 async function exercise(page, root) {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -45,6 +146,8 @@ async function exercise(page, root) {
   await page.goto(root.href);
   await page.locator(".replay-link").waitFor();
   await audit(page, "watch desk");
+  await exerciseLab(page);
+  await page.goto(root.href);
   await page.locator('[data-copies="1"]').click();
   assert.equal(await page.locator("#mini-label").textContent(), "Extra cost");
   assert.equal(await page.locator("#mini-total").textContent(), "£7.50");
@@ -140,7 +243,7 @@ async function exercise(page, root) {
   await click("#restart");
   assert.equal(await page.locator("#trace li").count(), 1);
   assert.deepEqual(errors, []);
-  console.log("Public replay, review, export, calculator and recovery drill passed.");
+  console.log("Public snapshot checks, replay, review, export, calculator and recovery drill passed.");
 }
 
 async function main() {

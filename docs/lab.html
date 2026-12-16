@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <meta name="theme-color" content="#131715" />
+    <title>Scraper Bot — Source lab</title>
+    <meta
+      name="description"
+      content="Compare two saved scrapes. Trace changed values, missing fields and duplicate records in CSV or JSON exports in your browser."
+    />
+    <link rel="canonical" href="https://sebby1770.github.io/automated-data-scraper-bot/lab.html" />
+    <link rel="icon" href="./assets/mark.png" />
+    <link rel="stylesheet" href="./site.css?v=lab" />
+    <link rel="stylesheet" href="./lab.css" />
+    <script type="module" src="./lab.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#review">Skip to results</a>
+    <header class="top">
+      <div class="wrap nav">
+        <a class="brand" href="./"
+          ><img src="./assets/mark.png" width="34" height="34" alt="" />Scraper Bot</a
+        >
+        <nav aria-label="Main navigation">
+          <a href="./#watch-desk">Watch desk</a>
+          <a href="./lab.html" aria-current="page">Source lab</a>
+          <a href="./replay.html">Buying desk</a>
+          <a href="./quotes.html">Compare quotes</a>
+          <a class="repo" href="https://github.com/Sebby1770/automated-data-scraper-bot">GitHub</a>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <section class="lab-hero" aria-labelledby="lab-title">
+        <div class="wrap hero-layout">
+          <div class="lab-intro">
+            <p class="eyebrow">
+              <span class="signal-light" aria-hidden="true"></span>Data quality / Local analysis
+            </p>
+            <h1 id="lab-title">Source <em>lab.</em></h1>
+            <p class="lead">
+              Compare two saved scrapes. Trace a price change, find duplicate records and catch missing fields
+              before they trigger a bad alert.
+            </p>
+            <div class="lab-buttons">
+              <button id="import" class="button primary" type="button">
+                <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+                  <path
+                    d="M12 16V3m-6 6 6-6 6 6M4 14v6h16v-6"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  /></svg
+                >Compare my files
+              </button>
+              <a href="#how" class="text-link">How it works</a>
+            </div>
+          </div>
+          <div class="scope" aria-label="Comparison by status" role="group">
+            <div class="scope-head mono">
+              <span id="scope-caption">Sample catalogue</span><span id="scope-totals"></span>
+            </div>
+            <div class="scope-body">
+              <div class="signal-in"><strong id="record-total">—</strong><span>entries</span></div>
+              <svg id="flow" aria-hidden="true" viewBox="0 0 320 210" preserveAspectRatio="none"></svg>
+              <div id="breakdown"></div>
+            </div>
+            <div class="scope-foot">
+              <span id="scope-key"></span
+              ><span>Choose a status to inspect <span aria-hidden="true">↘</span></span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <noscript><p class="wrap">Enable JavaScript to compare saved exports in your browser.</p></noscript>
+      <p id="notice" class="wrap" role="status">Loading the sample comparison…</p>
+      <div class="wrap" id="review" tabindex="-1" hidden>
+        <div class="toolstrip">
+          <div class="cases" role="group" aria-label="Sample comparisons" id="samples">
+            <span class="mono">Sample</span>
+            <button data-case="issues" aria-pressed="true">Supplier update</button>
+            <button data-case="clean" aria-pressed="false">Corrected file</button>
+            <button data-case="schema" aria-pressed="false">Missing column</button>
+          </div>
+          <div id="own" hidden>
+            <div>
+              <span class="mono">Your files</span>
+              <p id="files"></p>
+            </div>
+            <button class="link" id="clear">Clear files</button>
+          </div>
+          <div class="lab-buttons">
+            <button id="export" class="button ink">
+              <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"
+                  stroke="currentColor"
+                  fill="none"
+                  stroke-width="2"
+                /></svg
+              >Export all CSV
+            </button>
+            <button id="print" class="button ghost">Print summary</button>
+          </div>
+        </div>
+        <section class="verdict" id="verdict" aria-labelledby="decision">
+          <div class="decision-row">
+            <span class="lamp" aria-hidden="true" id="lamp"></span>
+            <div>
+              <p class="mono" id="decision-tag">Quality check</p>
+              <h2 id="decision"></h2>
+            </div>
+          </div>
+          <ul id="flags"></ul>
+          <div class="actions">
+            <button id="inspect" class="link">Review issues</button
+            ><button id="gaps" class="link" hidden>See new blanks</button>
+          </div>
+        </section>
+        <p class="sr-only" role="status" id="announce"></p>
+        <div class="lab-switch" role="group" aria-label="View comparison">
+          <button id="show-records" aria-pressed="true" aria-controls="record-panel">
+            Records <span id="num-records"></span>
+          </button>
+          <button id="show-fields" aria-pressed="false" aria-controls="field-panel">
+            Field health <span id="num-fields"></span>
+          </button>
+        </div>
+        <section id="record-panel" aria-label="Compare records">
+          <div class="queue">
+            <div class="search-line">
+              <label
+                ><span class="sr-only">Search records</span
+                ><input
+                  type="search"
+                  placeholder="Search IDs and values"
+                  id="search"
+                  maxlength="200"
+                  autocomplete="off"
+              /></label>
+              <label
+                ><span class="sr-only">Record status</span
+                ><select id="status"></select
+              ></label>
+            </div>
+            <div id="list" aria-label="Matching records" role="group"></div>
+            <div class="pager">
+              <span id="range" role="status"></span>
+              <div>
+                <button id="prev" aria-label="Previous records">←</button
+                ><button id="next" aria-label="Next records">→</button>
+              </div>
+            </div>
+          </div>
+          <article id="detail" aria-labelledby="detail-title" tabindex="-1">
+            <div class="detail-key"><span class="mono" id="key"></span><span id="badge"></span></div>
+            <h2 id="detail-title"></h2>
+            <p id="detail-note"></p>
+            <table class="values">
+              <caption class="sr-only">
+                Record values by field
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Field</th>
+                  <th scope="col">Previous</th>
+                  <th scope="col">Current</th>
+                </tr>
+              </thead>
+              <tbody id="values"></tbody>
+            </table>
+            <button id="back" class="link">Back to results ↑</button>
+          </article>
+        </section>
+        <section id="field-panel" aria-labelledby="health-title" hidden>
+          <h2 id="health-title">Field health</h2>
+          <p>
+            Each bar shows the share of records with a value. Types are inferred from the values in each
+            export.
+          </p>
+          <div id="field-grid"></div>
+        </section>
+        <p id="summary" class="print-only"></p>
+      </div>
+      <section class="wrap explain" id="how" aria-labelledby="how-title">
+        <h2 id="how-title">How it works<span class="period">.</span></h2>
+        <div>
+          <details open>
+            <summary>What can I compare?</summary>
+            <p>
+              Use two saved CSV files with headers or JSON arrays of flat objects. Pick a stable, unique field
+              present in both, such as SKU. Matching trims outer spaces and respects case. The lab compares
+              shared values as text, so 9 and 9.00 can differ.
+            </p>
+            <p>
+              <a download href="./assets/catalogue-previous.csv">Previous sample CSV</a> ·
+              <a download href="./assets/catalogue-current.csv">Current sample CSV</a>
+            </p>
+          </details>
+          <details>
+            <summary>What puts a comparison on hold?</summary>
+            <p>
+              Missing or duplicate IDs, lost columns, incompatible data types, gaps in previously complete
+              fields or a row count drop of at least 25% need review. A hold is advice for this comparison. It
+              does not pause a running bot. These checks flag structural problems. Always verify important
+              values against the original source.
+            </p>
+            <p>
+              Each unambiguous pair counts once. Rows with blank or ambiguous IDs stay separate, including
+              their counterparts. The number of entries can therefore exceed the row count in either file.
+            </p>
+          </details>
+          <details>
+            <summary>Where do my files go?</summary>
+            <p>
+              File contents stay in this browser tab. The comparison clears when you reload or select Clear
+              files. The CSV export contains the full comparison, including original values. Keep downloaded
+              copies private.
+            </p>
+            <p>
+              For private workflows,
+              <a href="https://github.com/Sebby1770/automated-data-scraper-bot#source-lab"
+                >run the same checks locally</a
+              >
+              with the command-line tool.
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap foot">
+        <a class="brand" href="./"><img alt="" width="26" height="26" src="./assets/mark.png" />Scraper Bot</a
+        ><a href="./#watch-desk">Watch desk</a><a href="./quotes.html">Compare quotes</a>
+      </div>
+    </footer>
+    <dialog id="loader" aria-labelledby="dialog-title">
+      <form id="compare-form" autocomplete="off">
+        <div class="dialog-top">
+          <h2 id="dialog-title">Compare files</h2>
+          <button id="dismiss" type="button" aria-label="Close file comparison">×</button>
+        </div>
+        <p>
+          Drop in saved CSV or JSON exports. Each file stays in this tab. Up to 512 KiB, 2,000 records and 40
+          columns per file.
+        </p>
+        <div class="edit-pair" id="pair"></div>
+        <div class="key-picker">
+          <label for="identity">Match records by</label>
+          <select id="identity" required disabled>
+            <option>Load both files first</option>
+          </select>
+        </div>
+        <p id="file-error" role="alert"></p>
+        <div class="lab-buttons">
+          <button id="apply" class="button ink" disabled>Compare files</button>
+          <button id="reverse" type="button" class="button ghost">Swap files</button>
+          <button id="cancel" type="button" class="link">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+    <template id="source-template">
+      <div class="file-pane">
+        <h3></h3>
+        <label class="file-pick"
+          ><span>Choose or drop a file</span><input type="file" accept=".csv,.json,text/csv,application/json"
+        /></label>
+        <textarea
+          rows="5"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Or paste CSV or JSON here"
+        ></textarea>
+        <small></small>
+      </div>
+    </template>
+  </body>
+</html>

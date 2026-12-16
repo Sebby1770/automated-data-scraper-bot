@@ -2,6 +2,8 @@
 
 [Visit the website and try the interactive watch desk](https://sebby1770.github.io/automated-data-scraper-bot/)
 
+[Compare two saved scrapes in Source Lab](https://sebby1770.github.io/automated-data-scraper-bot/lab.html) · [Run an offline quality check](#source-lab)
+
 [Compare supplier quotes](https://sebby1770.github.io/automated-data-scraper-bot/quotes.html) · [Track purchase outcomes](#purchase-outcomes)
 
 [Open the buying demo](https://sebby1770.github.io/automated-data-scraper-bot/replay.html) · [Executive plan](strategy/Executive-plan.pdf) · [Pilot guide](strategy/PILOT.md) · [Recovery guide](strategy/RECOVERY.md)
@@ -15,6 +17,38 @@
 Config-driven bot and visual dashboard for watching retail listings, housing feeds, stock quotes, and JSON APIs, then notifying you through Discord, Telegram, or Slack when a rule matches.
 
 The public GitHub Pages site runs in your browser. The private buying desk runs on a persistent Node host. Use Node 24 for development and deployment. Keep that service behind HTTPS and limit network access to your team.
+
+## Source Lab
+
+Compare two exports before acting on a change. Open [Source Lab](https://sebby1770.github.io/automated-data-scraper-bot/lab.html) and try **Supplier update**. In this synthetic catalogue the Overland tent falls from 349.00 to 299.00. The lantern loses its price and the daypack appears twice. **See new blanks** and **See unmatched** take you straight to the affected records. Select **Corrected file** to see the result after the supplier resolves both problems. **Missing column** shows how the checks catch a lost Warehouse field.
+
+To compare your own data, choose **Compare my files**. Paste or drop two CSV or JSON exports and select a stable identifier present in both. For example, save two readings exports from the [watch desk](https://sebby1770.github.io/automated-data-scraper-bot/#watch-desk) with the same filters, then choose a unique title or observation. The browser reads your files in memory. Clear the comparison with **Clear files**. The printable summary contains counts and field profiles. **Export all CSV** includes the original values from both snapshots regardless of filters. Protect these files as you would the original data.
+
+### Offline command
+
+With Node 24 and dependencies installed, try the same comparison from the project root. The two examples deliberately produce a hold and exit with code 1.
+
+```bash
+npm run --silent snapshots -- docs/assets/catalogue-previous.csv docs/assets/catalogue-current.csv --key SKU
+npm run --silent snapshots -- docs/assets/catalogue-previous.csv docs/assets/catalogue-current.csv --key SKU --json
+```
+
+Use `--json` for counts, reasons and field profiles without record contents. Use `--csv` for the full comparison. Spreadsheet-sensitive values receive a protective apostrophe. The command reads regular local files and makes no network requests.
+
+| Exit | Meaning | Action |
+| --- | --- | --- |
+| 0 | Checks passed | Inspect material value changes before relying on them. |
+| 1 | Hold | Check the reasons and compare with a trusted export. |
+| 2 | Input error | Correct the command, encoding or file structure. |
+
+### Comparison rules
+
+- Use UTF-8 CSV with unique headers or JSON arrays of flat objects. Each file supports 512 KiB, 2,000 records, 40 fields and 4,096 characters per cell. Use strings for long numeric identifiers.
+- Key matching trims outer whitespace and respects case. Shared values compare as text. Renamed or missing fields appear in **Field health**. New columns alone do not count as changes to every record.
+- Ambiguous keys remain unmatched on both sides. The sample has 24 previous rows and 26 current rows. There are 29 comparison entries because the three rows for the duplicate SKU remain separate.
+- Hold conditions include an empty baseline, an unavailable key, blank or duplicate IDs, lost columns, newly incompatible value types, new gaps in a previously complete field, and a row count drop of at least 25%. A format check alone cannot confirm the accuracy of a price.
+
+Source Lab operates on saved files. A hold leaves running schedules, source configuration and delivery settings untouched. Use exports you have permission to process. If a site denies access, stop collection and request an approved feed.
 
 ## Try the buying decision
 

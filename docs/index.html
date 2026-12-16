@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#131715" />
     <meta
       name="description"
-      content="Monitor prices and headlines, test your rules, compare delivered costs across suppliers and reconcile a sample invoice."
+      content="Monitor prices and feeds, compare saved scrapes, catch data issues and review supplier costs."
     />
     <link
       rel="canonical"
@@ -39,7 +39,7 @@
       type="font/woff2"
       crossorigin
     />
-    <link rel="stylesheet" href="./site.css?v=quotes" />
+    <link rel="stylesheet" href="./site.css?v=lab" />
     <script type="module" src="./site.js?v=quotes"></script>
   </head>
   <body>
@@ -51,7 +51,7 @@
           Bot</a
         >
         <nav aria-label="Main navigation">
-          <a href="#watch-desk">Watch desk</a><a href="./replay.html">Buying desk</a><a href="./quotes.html">Compare quotes</a
+          <a href="#watch-desk">Watch desk</a><a href="./lab.html">Source lab</a><a href="./replay.html">Buying desk</a><a href="./quotes.html">Compare quotes</a
           ><a
             class="repo"
             href="https://github.com/Sebby1770/automated-data-scraper-bot"
@@ -66,11 +66,12 @@
           <div class="intro">
             <p class="eyebrow"><span class="signal-light" aria-hidden="true"></span> Open-source web monitor</p>
             <h1 id="headline">Catch the<br /><em>signal.</em></h1>
-            <p class="lead">Track prices, headlines and market moves. Test a rule, investigate a price drop and see what you’d save after delivery.</p>
+            <p class="lead">Track prices, headlines and market moves. Compare two scrapes to spot missing data and see which values really changed.</p>
             <div class="hero-actions">
               <a class="button primary" href="#watch-desk">Open watch desk</a>
-              <a class="button replay-link" href="./replay.html">Replay 100 offers</a>
+              <a class="button lab-link" id="open-lab" href="./lab.html">Check a scrape <span aria-hidden="true">↗</span></a>
             </div>
+            <a class="replay-link home-replay" href="./replay.html">Replay 100 supplier offers →</a>
           </div>
           <figure class="instrument">
             <div class="instrument-image">
