@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#131715" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <meta
+      name="description"
+      content="Replay saved runs and find the data checks that keep incomplete results out of your alerts."
+    />
+    <title>Scraper Bot — Quality gates</title>
+    <link rel="canonical" href="https://sebby1770.github.io/automated-data-scraper-bot/gates.html" />
+    <link rel="icon" href="./assets/mark.png" />
+    <link rel="stylesheet" href="./site.css?v=gates" />
+    <link rel="stylesheet" href="./gates.css" />
+    <script type="module" src="./gates.js"></script>
+  </head>
+  <body>
+    <a href="#results" class="skip">Skip to results</a>
+    <header class="top">
+      <div class="wrap nav">
+        <a class="brand" href="./"
+          ><img width="34" height="34" src="./assets/mark.png" alt="" />Scraper Bot</a
+        >
+        <nav aria-label="Main navigation">
+          <a href="./#watch-desk">Watch desk</a>
+          <a aria-current="page" href="./gates.html">Quality gates</a>
+          <a href="./lab.html">Source lab</a>
+          <a href="./replay.html">Buying desk</a>
+          <a href="https://github.com/Sebby1770/automated-data-scraper-bot" class="repo">GitHub</a>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <section class="gate-hero" aria-labelledby="gate-title">
+        <div class="wrap">
+          <div class="intro-gate">
+            <div>
+              <p class="eyebrow">
+                <span class="signal-light" aria-hidden="true"></span>Run replay /
+                <span id="mode">Sample catalogue</span>
+              </p>
+              <h1 id="gate-title">Quality <em>gates.</em></h1>
+            </div>
+            <p>
+              Would a partial scrape trigger a bad alert? Replay saved runs and see which records would reach
+              your rules.
+            </p>
+            <div class="actions">
+              <button class="button primary" id="upload">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                  <path
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    d="M12 16V3m-6 6 6-6 6 6M4 15v6h16v-6"
+                  /></svg
+                >Load my files
+              </button>
+              <button id="clear" class="plain" hidden>Clear files</button>
+            </div>
+          </div>
+          <noscript>Enable JavaScript to replay runs in this browser.</noscript>
+          <div class="control-room" id="results" tabindex="-1">
+            <section class="trace" aria-labelledby="chart-title">
+              <div class="trace-head">
+                <div>
+                  <h2 id="chart-title">Rows per run</h2>
+                  <p id="run-counts"></p>
+                </div>
+                <button id="play">
+                  <svg width="11" height="12" viewBox="0 0 11 12" aria-hidden="true">
+                    <path id="player-icon" fill="currentColor" d="M1 0L11 6 1 12Z" /></svg
+                  ><span id="play-text">Play runs</span>
+                </button>
+              </div>
+              <div class="plot">
+                <svg id="chart" aria-hidden="true" preserveAspectRatio="none"></svg>
+                <div role="group" aria-label="Select a run" id="bars"></div>
+              </div>
+              <div class="legend">
+                <span class="pass-key">Passed</span><span class="hold-key">Held</span
+                ><span class="floor-key">Minimum to pass volume checks</span>
+              </div>
+              <div class="totals">
+                <div><strong id="pass-count"></strong><span>Runs passed</span></div>
+                <div><strong id="hold-count"></strong><span>Runs held</span></div>
+                <div><strong id="saved-count"></strong><span>Rows withheld</span></div>
+              </div>
+            </section>
+            <section class="inspection" aria-label="Run details">
+              <div class="run-tools">
+                <button id="prev" aria-label="Previous run">←</button><span class="mono" id="which"></span
+                ><button id="next" aria-label="Next run">→</button>
+              </div>
+              <p id="file-name" hidden></p>
+              <div class="decision-top"><span id="verdict"></span><strong id="count"></strong></div>
+              <p id="explanation"></p>
+              <p class="mono" id="baseline"></p>
+              <div id="checks"></div>
+              <p class="sr-only" id="announcement" role="status"></p>
+            </section>
+          </div>
+        </div>
+      </section>
+      <div id="invalid" class="wrap" role="alert"></div>
+      <section class="wrap settings" aria-labelledby="tune-title">
+        <div class="tune-head">
+          <h2 id="tune-title">Set the limits<span class="period">.</span></h2>
+          <div class="actions">
+            <button id="reset" class="plain">Reset limits</button
+            ><button id="save-json" class="button light">Export report</button>
+          </div>
+        </div>
+        <div class="tuning">
+          <div class="inputs">
+            <div class="range-head">
+              <label for="drop">Hold on a drop of</label><output id="percent" for="drop">30%</output>
+            </div>
+            <input type="range" min="1" max="100" value="30" id="drop" />
+            <div class="range-ends"><span>1% · Strict</span><span>100% · Empty</span></div>
+            <p>
+              Only a passing run can set the next baseline. A drop at or above this percentage puts the whole
+              source on hold.
+            </p>
+            <div class="thresholds">
+              <label
+                >Minimum rows<input
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  max="2000"
+                  step="1"
+                  value="5"
+                  required
+                  id="min-items"
+              /></label>
+              <label class="numeric"
+                ><span id="min-label">Min price</span
+                ><input type="number" inputmode="decimal" step="any" value="1" required id="minimum"
+              /></label>
+              <label class="numeric"
+                ><span id="max-label">Max price</span
+                ><input type="number" inputmode="decimal" step="any" value="100" required id="maximum"
+              /></label>
+            </div>
+            <p id="field-note"></p>
+            <p id="impact" role="status"></p>
+          </div>
+          <aside class="policy" aria-label="Configuration preview">
+            <div class="policy-head">
+              <span class="mono">Source contract / YAML</span
+              ><button id="save-yaml" class="button primary">Save YAML ↓</button>
+            </div>
+            <pre tabindex="0" aria-label="Generated source settings"><code id="yaml"></code></pre>
+            <p>
+              Merge this block into <code>settings.sourceContracts</code> for a matching configured source.
+              Saving the file leaves your running bot unchanged.
+            </p>
+          </aside>
+        </div>
+      </section>
+      <section class="wrap guide" aria-labelledby="guide-title">
+        <div>
+          <h2 id="guide-title">From replay to live<span class="period">.</span></h2>
+          <a href="./lab.html">Compare individual records in Source Lab →</a>
+        </div>
+        <div>
+          <details open>
+            <summary>What does a hold do?</summary>
+            <p>
+              In the private runner, new records from that source skip history, rule evaluation and new
+              alerts. Other sources continue. Earlier queued messages can still arrive. Held rows aren’t
+              stored for later delivery.
+            </p>
+          </details>
+          <details>
+            <summary>How do I use my own data?</summary>
+            <p>
+              Select 2–12 CSV or JSON exports. Order them from oldest to newest. The replay uses the selected
+              column as each row’s ID and converts plain numeric text in the optional value field. In the
+              runner, configure the same identity and numeric mapping. The source ID and field names in the
+              YAML need to match your profile.
+            </p>
+            <p>
+              Files stay in memory in this tab. Clearing the files restores the sample. Report downloads
+              contain counts, field names and checks, with no record values or filenames.
+            </p>
+          </details>
+          <details>
+            <summary>How do I roll this out?</summary>
+            <p>
+              Review the configuration for an approved source, back it up and try a dry run. Check the results
+              in the private Operations screen after the next live run. Each workspace, profile and source
+              keeps its own accepted count. A first run needs the minimum rows and other checks to pass before
+              it sets a baseline.
+            </p>
+            <a href="https://github.com/Sebby1770/automated-data-scraper-bot#quality-gates"
+              >Read the operator guide →</a
+            >
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap foot">
+        <a class="brand" href="./"><img width="26" height="26" src="./assets/mark.png" alt="" />Scraper Bot</a
+        ><a href="./lab.html">Source lab</a><a href="./quotes.html">Compare quotes</a>
+      </div>
+    </footer>
+    <dialog id="files" aria-labelledby="load-title">
+      <div class="tune-head">
+        <h2 id="load-title">Load a sequence</h2>
+        <button id="close" aria-label="Close file picker">×</button>
+      </div>
+      <p>
+        Choose 2–12 CSV files or JSON arrays of flat objects. Each export can have up to 2,000 rows, 40 fields
+        and 512 KiB. Your files stay on this device.
+      </p>
+      <label class="choose"
+        >Saved exports<input id="picker" type="file" multiple accept=".json,.csv,text/csv,application/json"
+      /></label>
+      <div id="file-status" role="status"></div>
+      <div id="mapping" hidden>
+        <p class="mono">Run order / Oldest first</p>
+        <ol id="order"></ol>
+        <div class="mapping">
+          <label
+            >Source ID<input
+              id="source-id"
+              value="catalogue"
+              maxlength="80"
+              autocomplete="off"
+              spellcheck="false"
+          /></label>
+          <label>Identifier<select id="id-field"></select></label>
+          <label>Numeric field<select id="metric"></select></label>
+        </div>
+        <p>
+          Fields come from the first export. Use simple field names with letters, digits, underscores or
+          hyphens. Later runs with missing values are held.
+        </p>
+      </div>
+      <div id="error" role="alert"></div>
+      <div class="actions">
+        <button class="button dark" id="apply" disabled>Replay files</button
+        ><button id="cancel" class="plain">Cancel</button>
+      </div>
+    </dialog>
+  </body>
+</html>

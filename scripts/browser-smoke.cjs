@@ -59,6 +59,36 @@ async function audit(page, screen) {
   console.log("Passed layout and axe checks for " + screen);
 }
 
+// Only the response at the browser boundary is simulated. The actual server
+// never contacts a source or submits a notification during this exercise.
+async function qualityHistory() {
+  const { assessQuality } = await import("../docs/quality.js");
+  const priceRule = { maxDropPercent: 25, numericRanges: { price: { min: 0, max: 50 } } };
+  const count = 13;
+  const now = Date.now();
+  return Array.from({ length: count }, (_, i) => {
+    const started = new Date(now - i * 300000).toISOString();
+    const products = (i === 1 ? [-4] : [4, 12, 18, 22]).map((price, j) => ({ id: String(j), data: { price } }));
+    const quality = assessQuality(products, priceRule, i === count - 1 ? undefined : 4);
+    const held = quality.status === "hold";
+    const health = [{
+      sourceId: "retail-demo-books", sourceLabel: "Retail demo watch", itemCount: products.length,
+      status: held ? "degraded" : "healthy", lastFetchAt: started, quality,
+      lastGoodAt: held ? new Date(now - 600000).toISOString() : started
+    }];
+    if (i === 0) health.push({
+      sourceId: "tsla-stock", sourceLabel: "TSLA quote", itemCount: 0,
+      status: "failed", lastFetchAt: started, error: "Source needs attention"
+    });
+    if (i === 2) health.push({
+      sourceId: "older", sourceLabel: "Earlier source", itemCount: 3,
+      status: "healthy", lastFetchAt: started, lastGoodAt: started
+    });
+    return { id: "quality-" + i, started, finished: started, items: held ? 0 : products.length,
+      alerts: 0, errors: Number(held || !i), health };
+  });
+}
+
 async function exercise(page, origin) {
   const errors = [];
   const allowedPosts = new Set(["demo", "case", "pause", "revisions", "activate", "repair", "outcomes/import"]
@@ -204,6 +234,36 @@ async function exercise(page, origin) {
   await click("Resume live delivery");
   await wait("Pause live delivery");
   await audit(page, "operations");
+  await page.locator(".quality-empty").waitFor();
+  const runs = await qualityHistory();
+  await page.route(origin + "/api/review?*", async route => {
+    assert.equal(route.request().method(), "GET");
+    const response = await route.fetch();
+    const json = await response.json();
+    json.data.runs = runs;
+    await route.fulfill({ response, json });
+  }, { times: 1 });
+  await click("Refresh");
+  await wait("No accepted run recorded");
+  assert.match(await page.locator(".quality-detail").innerText(), /could not be read/);
+  const chooseSource = text => page.locator(".quality-sources button").filter({ hasText: text }).click();
+  await chooseSource("Retail demo watch");
+  await page.locator(".quality-reading").filter({ hasText: "Recovered" }).waitFor();
+  await click("Previous issue");
+  await wait("Numeric range · price");
+  await wait("1 record affected");
+  await wait("3 fewer");
+  assert.equal(await page.locator(".quality-checks .hold").count(), 2);
+  await wait("Last accepted count · 4");
+  await audit(page, "source quality history");
+  await page.locator(".quality-chart button").last().press("Enter");
+  await page.locator(".quality-reading").filter({ hasText: "Recovered" }).waitFor();
+  await page.getByLabel("Inspect a source run").selectOption("quality-12");
+  await wait("Pending");
+  assert.equal(await page.locator(".quality-chart button").count(), 3);
+  await click("Latest");
+  await chooseSource("Earlier source");
+  await wait("No individual checks were recorded for this run.");
 
   await click("Policies");
   await wait("Draft a threshold");
@@ -228,6 +288,21 @@ async function exercise(page, origin) {
   await click("Watch controls");
   await wait("Retail demo watch");
   await audit(page, "watch controls");
+  await page.route(origin + "/api/run", route => {
+    assert.equal(route.request().method(), "POST");
+    assert.equal(route.request().postDataJSON().dryRun, true);
+    const run = runs[1];
+    return route.fulfill({ json: { ok: true, data: { dryRun: true, summary: {
+      startedAt: run.started, finishedAt: run.finished, sourceCount: 1, itemCount: 0,
+      matchedCount: 0, alertCount: 0, notificationsSuppressed: true, sourceHealth: run.health,
+      errors: ["Source needs attention"]
+    } } } });
+  }, { times: 1 });
+  await click("Run Scrape");
+  await wait("Dry run · Live baselines stay unchanged");
+  await wait("Numeric range · price");
+  assert.doesNotMatch(await page.getByTestId("run-results").innerText(), /quiet hours/);
+  await audit(page, "dry run quality checks");
   await page.getByLabel("Active profile").selectOption("configs/second.yml");
   await wait("QA Test Quote");
   await click("Validate config");

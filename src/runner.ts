@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Alert, BotConfig, DataItem, DeliveryReceipt, PriceTrend, RunSummary, SourceHealth, SourceContract, SourceSample } from "./types.js";
+import type { Alert, BotConfig, DataItem, DeliveryReceipt, PriceTrend, RunSummary, SourceHealth, SourceSample } from "./types.js";
 import { detectAnomalies, pickPrimaryAnomaly } from "./anomaly.js";
 import { recordDeliveryAttempt, recordScrapeRun, recordSkippedRun } from "./metrics.js";
 import { createNotifiers } from "./notifiers/index.js";
@@ -9,10 +9,10 @@ import { resolveCooldownMinutes, shouldSkipDuplicate } from "./cooldown.js";
 import { evaluateRules } from "./rules.js";
 import { createSourceAdapter } from "./sources/index.js";
 import { createStateStore, type StateStore } from "./state/index.js";
-import { pendingSnapshot, RunLedger } from "./state/operations.js";
+import { simulationSnapshot, RunLedger } from "./state/operations.js";
 import { createMemoryPriceHistoryStore, createPriceHistoryStore, type PriceHistoryStore, type PriceSnapshot } from "./state/price-history.js";
 import { stableHash } from "./utils/hash.js";
-import { getPath } from "./utils/object.js";
+import { assessQuality } from "../docs/quality.js";
 export { getOperations, reconcileDelivery } from "./state/operations.js";
 
 export interface RunOptions {
@@ -61,36 +61,6 @@ function preview(item: DataItem): SourceSample {
     result.currency = data.currency.toUpperCase();
   }
   return result;
-}
-
-function contractError(items: DataItem[], contract?: SourceContract): string | undefined {
-  const minimum = contract?.minItems ?? 1;
-  if (items.length < minimum) return "Expected at least " + minimum + " records, received " + items.length + ".";
-  if (!contract) return;
-  const identifiers = new Set<string>();
-  for (const item of items) {
-    if (identifiers.has(item.id)) return "Duplicate item identifiers. Check the configured identity fields.";
-    identifiers.add(item.id);
-    if (contract.currency && (typeof item.data.currency !== "string" ||
-        item.data.currency.toUpperCase() !== contract.currency.toUpperCase())) {
-      return "Currency is missing or differs from the required " + contract.currency.toUpperCase() + ".";
-    }
-    for (const field of contract.requiredFields ?? []) {
-      const value = Object.hasOwn(item.data, field.split(".")[0]) ? getPath(item.data, field) : getPath(item, field);
-      if (value == null || (typeof value === "string" && !value.trim())) return "Missing required field: " + field;
-    }
-  }
-  if (contract.maxAgeMinutes !== undefined) {
-    const latest = items.reduce((latest, { data }) => {
-      const timestamp = data.publishedAt ?? data.timestamp ?? data.observedAt ??
-        (data.quoteDate ? data.quoteDate + "T" + data.quoteTime : undefined);
-      const ms = typeof timestamp === "number" ? (timestamp < 1e12 ? timestamp * 1000 : timestamp) : Date.parse(String(timestamp));
-      return Math.max(latest, ms);
-    }, -Infinity);
-    if (!Number.isFinite(latest) || latest < Date.now() - contract.maxAgeMinutes * 60000) {
-      return "Source readings exceeded the freshness limit or have no valid timestamp.";
-    }
-  }
 }
 
 function deliveryFailure(error: unknown, notifier: Notifier): Pick<DeliveryReceipt, "status" | "error"> {
@@ -161,7 +131,7 @@ export async function runOnce(config: BotConfig, options: RunOptions = {}): Prom
     const path = process.env.PRICE_HISTORY_FILE ?? "data/price-history.json";
     const history = options.priceHistoryStore ?? createPriceHistoryStore(scope.suffix ? path + "." + scope.suffix : path);
     const priceHistory = options.dryRun ? createMemoryPriceHistoryStore(history.snapshot()) : history;
-    const pending = ledger?.pendingIds() ?? pendingSnapshot(scope, options.stateStore);
+    const { pending, accepted } = ledger?.snapshot() ?? simulationSnapshot(scope, options.stateStore);
     const targets = destinations(config, options);
     const errors: string[] = [];
     const digestMode = config.settings.digestMode === true;
@@ -171,9 +141,10 @@ export async function runOnce(config: BotConfig, options: RunOptions = {}): Prom
       const adapter = createSourceAdapter(source, {
         userAgent: config.settings.userAgent, requestTimeoutMs: config.settings.requestTimeoutMs
       });
+      const baseline = accepted.get(source.id);
       const health: SourceHealth = {
         sourceId: source.id, sourceLabel: source.label ?? source.id,
-        lastFetchAt: new Date().toISOString(), itemCount: 0, lastGoodAt: ledger?.lastGood(source.id)
+        lastFetchAt: new Date().toISOString(), itemCount: 0, lastGoodAt: baseline?.observed
       };
       try {
         const items = await adapter.fetchItems();
@@ -183,9 +154,18 @@ export async function runOnce(config: BotConfig, options: RunOptions = {}): Prom
           const previous = priceHistory.getHistory(source.id, item.id, "price").at(-1);
           return previous && previous.timestamp > item.data.quoteDate + "T" + item.data.quoteTime;
         });
-        const error = staleQuote ? "Quote predates the most recent observation." :
-          contractError(items, config.settings.sourceContracts?.[source.id]);
-        if (error) return { health: { ...health, status: "degraded" as const, error }, items: [], samples };
+        const quality = assessQuality(items, config.settings.sourceContracts?.[source.id], baseline?.count);
+        if (staleQuote) {
+          quality.status = "hold";
+          quality.checks.unshift({
+            code: "freshness", status: "hold", message: "Quote predates the most recent observation."
+          });
+        }
+        health.quality = quality;
+        if (quality.status === "hold") {
+          const error = quality.checks.find(check => check.status === "hold")?.message ?? "Source failed quality checks.";
+          return { health: { ...health, status: "degraded" as const, error }, items: [], samples };
+        }
         return { health: { ...health, status: "healthy" as const, lastGoodAt: health.lastFetchAt }, items, samples };
       } catch (error) {
         const status = error instanceof Error ? error.message.match(/(?:failed with|HTTP) (\d{3})/)?.[1] : undefined;

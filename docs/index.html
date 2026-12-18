@@ -39,7 +39,7 @@
       type="font/woff2"
       crossorigin
     />
-    <link rel="stylesheet" href="./site.css?v=lab" />
+    <link rel="stylesheet" href="./site.css?v=gates" />
     <script type="module" src="./site.js?v=quotes"></script>
   </head>
   <body>
@@ -51,7 +51,7 @@
           Bot</a
         >
         <nav aria-label="Main navigation">
-          <a href="#watch-desk">Watch desk</a><a href="./lab.html">Source lab</a><a href="./replay.html">Buying desk</a><a href="./quotes.html">Compare quotes</a
+          <a href="#watch-desk">Watch desk</a><a href="./gates.html">Quality gates</a><a href="./lab.html">Source lab</a><a href="./replay.html">Buying desk</a><a class="nav-quotes" href="./quotes.html">Compare quotes</a
           ><a
             class="repo"
             href="https://github.com/Sebby1770/automated-data-scraper-bot"
@@ -66,12 +66,13 @@
           <div class="intro">
             <p class="eyebrow"><span class="signal-light" aria-hidden="true"></span> Open-source web monitor</p>
             <h1 id="headline">Catch the<br /><em>signal.</em></h1>
-            <p class="lead">Track prices, headlines and market moves. Compare two scrapes to spot missing data and see which values really changed.</p>
+            <p class="lead">Monitor prices, headlines and market moves. Catch incomplete scrapes before they distort your history or trigger a false alert.</p>
             <div class="hero-actions">
               <a class="button primary" href="#watch-desk">Open watch desk</a>
-              <a class="button lab-link" id="open-lab" href="./lab.html">Check a scrape <span aria-hidden="true">↗</span></a>
+              <a class="button lab-link" id="open-gates" href="./gates.html">Replay 12 runs <span aria-hidden="true">↗</span></a>
             </div>
-            <a class="replay-link home-replay" href="./replay.html">Replay 100 supplier offers →</a>
+            <div class="home-links"><a class="home-replay" id="open-lab" href="./lab.html">Compare exports</a>
+            <a class="replay-link home-replay" href="./replay.html">Replay 100 offers</a></div>
           </div>
           <figure class="instrument">
             <div class="instrument-image">

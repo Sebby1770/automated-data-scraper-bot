@@ -36,6 +36,27 @@ const conditionSchema = z.object({
   value: z.unknown().optional()
 });
 
+// Limit the size of each per-run report and reject misspelled limits.
+const rangePath = z.string().max(128).regex(/^[\w-]+(?:\.[\w-]+)*$/)
+  .refine(key => !key.split(".").some(part => ["__proto__", "prototype", "constructor"].includes(part)),
+    "Choose an ordinary field path.");
+const boundsSchema = z.object({
+  min: z.number().finite().optional(),
+  max: z.number().finite().optional()
+}).strict().refine(({ min, max }) => min !== undefined || max !== undefined,
+  "Provide a minimum, maximum or both.")
+  .refine(({ min, max }) => min === undefined || max === undefined || min <= max,
+    "The minimum must be no greater than the maximum.");
+
+// z.record can omit a literal __proto__ before validating individual keys.
+// Reject such a mapping as a whole so a requested limit never disappears.
+const rangesSchema = z.preprocess(
+  input => input && typeof input === "object" && Object.hasOwn(input, "__proto__") ? null : input,
+  z.record(rangePath, boundsSchema)
+    .refine(ranges => Object.keys(ranges).length > 0 && Object.keys(ranges).length <= 32,
+      "Provide 1 to 32 numeric fields.")
+);
+
 const settingsSchema = z
   .object({
     runIntervalSeconds: z.number().int().positive().default(300),
@@ -49,6 +70,8 @@ const settingsSchema = z
     quietHours: quietHoursSchema,
     sourceContracts: z.record(z.string(), z.object({
       minItems: z.number().int().nonnegative().optional(),
+      maxDropPercent: z.number().int().min(1).max(100).optional(),
+      numericRanges: rangesSchema.optional(),
       currency: z.string().regex(/^[a-zA-Z]{3}$/).transform(value => value.toUpperCase()).optional(),
       requiredFields: z.array(z.string().trim().min(1)).optional(),
       maxAgeMinutes: z.number().positive().optional()

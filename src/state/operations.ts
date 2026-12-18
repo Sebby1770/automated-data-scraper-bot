@@ -64,6 +64,9 @@ function open(store?: StateStore): DatabaseSync {
     CREATE TABLE IF NOT EXISTS skips(workspace TEXT NOT NULL, profile TEXT NOT NULL, started TEXT NOT NULL, reason TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS skipped_time ON skips(workspace, profile, started DESC);
     CREATE TABLE IF NOT EXISTS latest_good(scope TEXT, source TEXT, observed TEXT, PRIMARY KEY(scope,source));
+    CREATE TABLE IF NOT EXISTS quality_baselines(
+      scope TEXT NOT NULL, source TEXT NOT NULL, accepted_count INTEGER NOT NULL CHECK(accepted_count>=0),
+      PRIMARY KEY(scope,source));
     CREATE TABLE IF NOT EXISTS messages(
       id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
       scope TEXT NOT NULL, payload TEXT NOT NULL, alert_ids TEXT NOT NULL, completed INTEGER NOT NULL DEFAULT 0);
@@ -84,20 +87,39 @@ function open(store?: StateStore): DatabaseSync {
   return db;
 }
 
-function openAlertIds(db: DatabaseSync, key: string): Set<string> {
-  return new Set(db.prepare("SELECT alert_id FROM open_alerts WHERE scope=?").all(key)
-    .map((row) => String(row.alert_id)));
+interface RunSnapshot {
+  pending: Set<string>;
+  accepted: Map<string, { observed: string; count?: number }>;
 }
 
-export function pendingSnapshot(scope: Scope, store?: StateStore): Set<string> {
+function readSnapshot(db: DatabaseSync, key: string): RunSnapshot {
+  const pending = new Set(db.prepare("SELECT alert_id FROM open_alerts WHERE scope=?").all(key)
+    .map((row) => String(row.alert_id)));
+  // A simulation may be the first run after an upgrade. Read the old ledger
+  // without migrating it or treating a missing count as a zero-row baseline.
+  const hasCounts = db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='quality_baselines'").get();
+  const rows = hasCounts
+    ? db.prepare(`SELECT source,observed,accepted_count FROM latest_good
+        LEFT JOIN quality_baselines USING(scope,source) WHERE scope=?`).all(key)
+    : db.prepare("SELECT source,observed,NULL AS accepted_count FROM latest_good WHERE scope=?").all(key);
+  const accepted = new Map(rows.map((row) => [String(row.source), {
+    observed: String(row.observed),
+    count: row.accepted_count === null ? undefined : Number(row.accepted_count)
+  }]));
+  return { pending, accepted };
+}
+
+export function simulationSnapshot(scope: Scope, store?: StateStore): RunSnapshot {
   const key = stableHash([scope.workspace, scope.profile]);
   const memory = store && volatile.get(store);
-  if (memory) return openAlertIds(memory, key);
-  if (store || !existsSync(location())) return new Set();
+  if (memory) return readSnapshot(memory, key);
+  if (store || !existsSync(location())) return { pending: new Set(), accepted: new Map() };
   const db = new DatabaseSync(location(), { readOnly: true });
   try {
-    db.exec("PRAGMA busy_timeout=5000");
-    return openAlertIds(db, key);
+    db.exec("PRAGMA busy_timeout=5000; BEGIN");
+    const snapshot = readSnapshot(db, key);
+    db.exec("COMMIT");
+    return snapshot;
   } finally {
     db.close();
   }
@@ -202,13 +224,8 @@ export class RunLedger {
     }
   }
 
-  lastGood(sourceId: string): string | undefined {
-    const row = this.db.prepare("SELECT observed FROM latest_good WHERE scope=? AND source=?").get(this.key, sourceId);
-    return row ? String(row.observed) : undefined;
-  }
-
-  pendingIds(): Set<string> {
-    return openAlertIds(this.db, this.key);
+  snapshot(): RunSnapshot {
+    return readSnapshot(this.db, this.key);
   }
 
   enqueue(alerts: Alert[], destinations: string[], digest: boolean) {
@@ -302,6 +319,8 @@ export class RunLedger {
       for (const source of summary.sourceHealth ?? []) {
         if (source.status === "healthy") {
           this.db.prepare("INSERT OR REPLACE INTO latest_good VALUES(?,?,?)").run(this.key, source.sourceId, source.lastFetchAt);
+          this.db.prepare("INSERT OR REPLACE INTO quality_baselines(scope,source,accepted_count) VALUES(?,?,?)")
+            .run(this.key, source.sourceId, source.itemCount);
         }
       }
       this.db.prepare("UPDATE runs SET summary=? WHERE id=?").run(JSON.stringify(summary), this.id);

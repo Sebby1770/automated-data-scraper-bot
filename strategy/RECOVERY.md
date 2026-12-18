@@ -50,6 +50,7 @@ The first and last commands report eligible counts. Only `--apply` deletes recor
 
 - In `review.sqlite`, cases and audit events expire by creation time, including open and snoozed cases. Rule revisions and current settings remain. Backups include purchase lines and their invoice revisions. Pruning retains this purchase history even when a linked case expires. Agree on a separate retention period for purchase records and their backups before importing live orders.
 - In `operations.sqlite`, old runs need a summary, no unfinished messages and no unaccepted or recent receipts. Deleting a run removes associated messages and receipts, including its request deduplication history. Do not replay expired request IDs.
+- The last good timestamp and accepted row count for each source stay in `operations.sqlite` when old runs are pruned. A restored count becomes the baseline for the next volume check. Older backups may have timestamps without counts. In that case, the percentage check stays pending until a positive live run passes. Dry runs leave the baseline unchanged.
 - The two databases commit separately. If interrupted, inspect the preview again before retrying. Custom database names, JSON history, remote state and existing backups need their own retention procedures. Deleting a row does not guarantee physical erasure.
 
 Run `npx vitest run tests/maintenance.test.ts` to exercise recovery, checksum rejection, lease protection and retention with disposable data.

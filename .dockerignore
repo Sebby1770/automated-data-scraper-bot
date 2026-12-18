@@ -13,6 +13,8 @@
 !docs/
 !docs/landed-cost.js
 !docs/landed-cost.d.ts
+!docs/quality.js
+!docs/quality.d.ts
 !docs/assets/
 !docs/assets/pricing-replay.csv
 !src/

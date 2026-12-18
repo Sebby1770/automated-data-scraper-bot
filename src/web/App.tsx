@@ -1,4 +1,6 @@
 import { apiFetch } from "./session.js";
+import type { SourceHealth } from "../types.js";
+import { QualityChecks } from "./QualityPanel.js";
 import {
   Activity,
   AlertTriangle,
@@ -118,14 +120,6 @@ interface AlertItem {
   matchedAt: string;
   anomaly?: AlertAnomaly;
   priceHistory?: PriceTrend;
-}
-
-interface SourceHealth {
-  sourceId: string;
-  sourceLabel: string;
-  lastFetchAt: string;
-  itemCount: number;
-  error?: string;
 }
 
 interface RunSummary {
@@ -599,7 +593,11 @@ export function App({ profile, role }: { profile:string; role:string }) {
           <div className="panel-heading">
             <div>
               <h2>Source Health</h2>
-              <p>{runResult?.summary.sourceHealth?.length ? "Latest run per source" : "Run a scrape to populate health"}</p>
+              <p>{runResult?.summary.sourceHealth?.length
+                ? runResult.dryRun
+                  ? "Dry run · Live baselines stay unchanged"
+                  : "Latest run per source"
+                : "Run a scrape to populate health"}</p>
             </div>
           </div>
           <SourceHealthPanel health={runResult?.summary.sourceHealth ?? []} />
@@ -670,7 +668,7 @@ export function App({ profile, role }: { profile:string; role:string }) {
               <h2>Run Output</h2>
               <p>
                 {runResult
-                  ? `${runResult.dryRun ? "Dry run" : "Live alerts"}${runResult.summary.digestMode ? " · digest mode" : ""}${runResult.summary.notificationsSuppressed ? " · quiet hours" : ""}`
+                  ? `${runResult.dryRun ? "Dry run" : "Live alerts"}${runResult.summary.digestMode ? " · digest mode" : ""}${runResult.summary.quietHoursActive ? " · quiet hours" : ""}`
                   : "No run yet"}
               </p>
             </div>
@@ -858,20 +856,30 @@ function SourceHealthPanel({ health }: { health: SourceHealth[] }) {
   return (
     <div className="health-list">
       {health.map((entry) => (
-        <div className="health-row" key={entry.sourceId}>
-          <div>
-            <strong>{entry.sourceLabel}</strong>
-            <span>
-              {entry.itemCount} items · {formatTimestamp(entry.lastFetchAt)}
-            </span>
+        <div key={entry.sourceId} className="quality-preview">
+          <div className="health-row">
+            <div>
+              <strong>{entry.sourceLabel}</strong>
+              <span>
+                {entry.itemCount} {entry.itemCount === 1 ? "item" : "items"} · {formatTimestamp(entry.lastFetchAt)}
+              </span>
+            </div>
+            <StatusPill ok={!entry.error && entry.quality?.status !== "hold"}
+              label={entry.quality?.status === "hold" ? "Held" : entry.error ? "Error" : "OK"} />
           </div>
-          <StatusPill ok={!entry.error} label={entry.error ? "Error" : "OK"} />
+          {entry.quality && (
+            <details open={entry.quality.status === "hold"}>
+              <summary>Quality checks ({entry.quality.checks.length})</summary>
+              {entry.quality.baselineCount != null && <p>Last accepted count · {entry.quality.baselineCount}</p>}
+              <QualityChecks report={entry.quality} />
+            </details>
+          )}
         </div>
       ))}
-      {health.some((entry) => entry.error) ? (
+      {health.some((entry) => entry.error && !entry.quality) ? (
         <div className="error-list compact">
           {health
-            .filter((entry) => entry.error)
+            .filter((entry) => entry.error && !entry.quality)
             .map((entry) => (
               <div key={`${entry.sourceId}-error`}>
                 <AlertTriangle size={16} aria-hidden="true" />
@@ -1004,7 +1012,7 @@ function RunHistoryPanel({ history }: { history: RunHistoryEntry[] }) {
             </span>
           </div>
           <span className={`history-pill ${entry.errorCount > 0 ? "warn" : "ok"}`}>
-            {entry.errorCount > 0 ? `${entry.errorCount} errors` : "Clean"}
+            {entry.errorCount > 0 ? `${entry.errorCount} ${entry.errorCount === 1 ? "error" : "errors"}` : "Clean"}
           </span>
         </div>
       ))}

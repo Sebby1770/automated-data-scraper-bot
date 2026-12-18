@@ -7,11 +7,12 @@ const { once } = require("node:events");
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { parse } = require("csv-parse/sync");
+const { parse: parseYaml } = require("yaml");
 const express = require("express");
 const { chromium } = require("playwright-core");
 
 async function audit(page, screen) {
-  // Run the bundled checker through Playwright. The lab disallows inline script tags.
+  // Run the bundled checker through Playwright. The local analysis pages disallow inline script tags.
   if (!(await page.evaluate(() => Boolean(window.axe)))) {
     await page.evaluate(readFileSync(require.resolve("axe-core/axe.min.js"), "utf8"));
   }
@@ -31,6 +32,82 @@ async function audit(page, screen) {
   }
   await page.setViewportSize({ width: 1440, height: 960 });
   console.log("Passed desktop and mobile layout and accessibility checks for " + screen);
+}
+
+async function exerciseGates(page) {
+  const click = selector => page.locator(selector).click();
+  const text = async selector => (await page.locator(selector).textContent()).trim();
+  const download = async selector => {
+    const file = page.waitForEvent("download");
+    await click(selector);
+    return readFileSync(await (await file).path(), "utf8");
+  };
+  await click("#open-gates");
+  const bars = page.locator("#bars button");
+  await bars.first().waitFor();
+  assert.equal(await bars.count(), 12);
+  assert.equal(await text("#hold-count"), "4");
+  assert.equal(await text("#pass-count"), "8");
+  assert.equal(await text("#count"), "9 rows");
+  assert.equal(await text("#verdict"), "Held");
+  await audit(page, "quality gates");
+
+  // When run 6 starts passing, it becomes the new baseline for run 7.
+  const original = JSON.parse(await download("#save-json"));
+  assert.equal(original.input, "synthetic");
+  assert.equal(original.runs.length, 12);
+  assert.equal(original.runs[6].baselineRun, 5);
+  assert.equal(original.runs[6].quality.status, "hold");
+  await page.locator("#drop").fill("60");
+  assert.equal(await text("#verdict"), "Passed");
+  assert.equal(await text("#hold-count"), "2");
+  assert.equal(await text("#pass-count"), "10");
+  const updated = JSON.parse(await download("#save-json"));
+  assert.equal(updated.runs[6].baselineRun, 6);
+  assert.equal(updated.runs[6].quality.baselineCount, 9);
+  assert.equal(updated.runs[6].quality.status, "pass");
+  const settings = parseYaml(await download("#save-yaml")).settings;
+  assert.equal(updated.contract.maxDropPercent, 60);
+  assert.deepEqual(settings.sourceContracts[updated.source], updated.contract);
+  await click("#reset");
+  assert.equal(await text("#hold-count"), "4");
+
+  await click("#upload");
+  await page.locator("#files").waitFor();
+  const file = (name, contents) => ({ name, mimeType: "text/csv", buffer: Buffer.from(contents) });
+  const requests = [];
+  const track = req => requests.push(req.resourceType());
+  page.on("request", track);
+  await page.locator("#picker").setInputFiles([
+    file("private-run-1.csv", "SKU,Price\nSecretSKU1,16\nSecretSKU2,35"),
+    file("private-run-2.csv", "SKU,Price\nSecretSKU1,19")
+  ]);
+  await page.locator("#mapping").waitFor();
+  assert.equal(await page.locator("#id-field").inputValue(), "SKU");
+  assert.equal(await page.locator("#metric").inputValue(), "Price");
+  await audit(page, "quality gate file mapping");
+  await click("#apply");
+  await page.locator("#files").waitFor({ state: "hidden" });
+  assert.equal(await bars.count(), 2);
+  assert.equal(await page.locator("#min-items").inputValue(), "1");
+  assert.equal(await text("#verdict"), "Held");
+  await click("#prev");
+  assert.equal(await text("#verdict"), "Passed");
+  await click("#next");
+  assert.equal(await text("#verdict"), "Held");
+  page.off("request", track);
+  assert.deepEqual(requests, [], "Replaying local files must not initiate any requests");
+  const raw = await download("#save-json");
+  assert.doesNotMatch(raw, /private-run|SecretSKU/);
+  const local = JSON.parse(raw);
+  assert.equal(local.input, "local");
+  assert.deepEqual(local.runs.map(run => run.count), [2, 1]);
+  assert.equal(local.runs[1].quality.baselineCount, 2);
+  assert.ok(local.runs[1].quality.checks.some(check => check.code === "drop" && check.status === "hold"));
+  await click("#clear");
+  assert.equal(await bars.count(), 12);
+  assert.equal(await text("#hold-count"), "4");
+  assert.equal(await page.locator("#clear").isVisible(), false);
 }
 
 async function exerciseLab(page) {
@@ -146,6 +223,8 @@ async function exercise(page, root) {
   await page.goto(root.href);
   await page.locator(".replay-link").waitFor();
   await audit(page, "watch desk");
+  await exerciseGates(page);
+  await page.goto(root.href);
   await exerciseLab(page);
   await page.goto(root.href);
   await page.locator('[data-copies="1"]').click();
@@ -243,7 +322,7 @@ async function exercise(page, root) {
   await click("#restart");
   assert.equal(await page.locator("#trace li").count(), 1);
   assert.deepEqual(errors, []);
-  console.log("Public snapshot checks, replay, review, export, calculator and recovery drill passed.");
+  console.log("Public quality gates, snapshot checks, replay, review, export, calculator and recovery drill passed.");
 }
 
 async function main() {

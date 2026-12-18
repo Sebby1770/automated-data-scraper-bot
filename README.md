@@ -2,6 +2,8 @@
 
 [Visit the website and try the interactive watch desk](https://sebby1770.github.io/automated-data-scraper-bot/)
 
+[Replay 12 runs with quality gates](https://sebby1770.github.io/automated-data-scraper-bot/gates.html) · [Configure live checks](#quality-gates)
+
 [Compare two saved scrapes in Source Lab](https://sebby1770.github.io/automated-data-scraper-bot/lab.html) · [Run an offline quality check](#source-lab)
 
 [Compare supplier quotes](https://sebby1770.github.io/automated-data-scraper-bot/quotes.html) · [Track purchase outcomes](#purchase-outcomes)
@@ -17,6 +19,50 @@
 Config-driven bot and visual dashboard for watching retail listings, housing feeds, stock quotes, and JSON APIs, then notifying you through Discord, Telegram, or Slack when a rule matches.
 
 The public GitHub Pages site runs in your browser. The private buying desk runs on a persistent Node host. Use Node 24 for development and deployment. Keep that service behind HTTPS and limit network access to your team.
+
+## Quality gates
+
+The runner checks each source after parsing and before it updates price history or evaluates alert rules. If the checks fail, that source contributes no new observations or alerts for this run. Other sources continue. A hold does not cancel previously queued messages. The runner records the decision and check results. It does not save held rows for later delivery.
+
+### Try the replay
+
+Open [Quality gates](https://sebby1770.github.io/automated-data-scraper-bot/gates.html). The 12 synthetic catalogue runs contain 211 rows. With the starting settings, four runs are held and 57 rows stay out of rule evaluation.
+
+1. Select run 6. A drop from 20 rows to 9 exceeds the 30% limit. Run 7 still compares its 12 rows against run 5's accepted count of 20.
+2. Move the drop limit to 60%. Both runs now pass and run 7 compares against run 6. The high price in run 3 and the duplicate ID in run 9 still cause holds.
+3. Choose **Load my files** to replay 2–12 saved CSV or JSON exports. Put them in chronological order, then select an ID column and an optional numeric column. Each export uses the [Source Lab file limits](#comparison-rules). Imported files stay in this tab. Only the sample uses illustrative book prices.
+
+The replay treats the selected ID as a trimmed, case-sensitive identifier and converts plain numeric strings in the selected measurement column. It models these checks on exported records. It cannot test your live parser, delivery settings or source freshness. Configure equivalent identity fields and numeric transforms in the live source. Check that both produce the same values. **Export report** includes the settings, run numbers, baselines, counts and check results. Filenames and record values are omitted.
+
+### Configure a source
+
+**Save YAML** produces a settings fragment. Merge its source entry into your private profile under `settings.sourceContracts` and preserve the rest of your configuration. For example, this fragment fits the existing retail demo.
+
+```yaml
+settings:
+  sourceContracts:
+    retail-demo-books:
+      minItems: 5
+      maxDropPercent: 30
+      requiredFields: [title]
+      numericRanges:
+        price: { min: 1, max: 100 }
+```
+
+| Setting | Decision |
+| --- | --- |
+| `minItems` | At least this many records must parse. Defaults to one. |
+| `maxDropPercent` | A drop **at or above** the configured whole percentage (1–100) from the last accepted run holds the source. With 20 previous rows and a 30% threshold, 14 is held and 15 passes the volume check. |
+| `numericRanges` | Check up to 32 numeric fields. Each range accepts a minimum, maximum or both, including the endpoints. Missing values and strings fail. |
+| `requiredFields` | Every row must contain the listed fields. Blank strings fail. |
+
+A configured contract also checks for duplicate item IDs. The drop and range limits are optional. Existing watches keep their previous limits. The first run after installation or upgrade has no stored count. A drop check waits for a positive baseline while other checks still apply.
+
+### Operate and recover
+
+Use a dry run in **Watch controls** for an approved profile. A dry run may fetch the configured sources. It reads the current baseline without replacing it. On a live run, **Operations** shows each source's history. Select a point to inspect its checks, previous count and any recovery. Only an accepted live result can update the count stored in `operations.sqlite`, scoped by workspace, profile and source ID. A failed fetch leaves the prior count intact.
+
+For a persistent drop, compare two complete exports in [Source Lab](https://sebby1770.github.io/automated-data-scraper-bot/lab.html) and verify the change with the provider. If the catalogue has legitimately shrunk, review the minimum and percentage together, test the new limits and check the next accepted live run. Use a distinct source ID when replacing a feed with an unrelated dataset. The [recovery guide](strategy/RECOVERY.md) covers backup and retention.
 
 ## Source Lab
 
@@ -421,6 +467,8 @@ curl -H "Authorization: Bearer $DASHBOARD_SECRET" http://localhost:5173/api/conf
 Returns warnings (missing env vars, empty rules) and errors (invalid references, schema issues).
 
 ## Prometheus Metrics
+
+The process counts records excluded by live quality checks in `quality_rows_held_total`. The counter `quality_holds_total{reason="drop"}` counts sources held for volume loss. Other reasons include `volume`, `duplicate`, `currency`, `required`, `freshness` and `range`. Each reason counts once per source per run. A source may fail several checks. These counters omit source IDs and field names and reset on process restart.
 
 ```bash
 curl -H "Authorization: Bearer $DASHBOARD_SECRET" http://localhost:5173/api/metrics

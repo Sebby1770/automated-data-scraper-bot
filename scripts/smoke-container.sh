@@ -18,6 +18,12 @@ for attempt in {1..20}; do
   sleep 1
 done
 test "$(docker exec "$container" id -u)" != 0
+docker exec "$container" node --input-type=module -e '
+  import { assessQuality } from "./dist/docs/quality.js";
+  const report = assessQuality([{ id: "a", data: { price: 10 } }],
+    { maxDropPercent: 50, numericRanges: { price: { min: 1 } } }, 2);
+  if (report.status !== "hold" || !report.checks.some(c => c.code === "drop" && c.status === "hold")) process.exit(1);
+'
 docker exec "$container" sh -c 'test -w data && test ! -e .env && test ! -e config.yml'
 curl -fsS "$base/" | grep -q 'id="root"'
 test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/api/config")" = 401

@@ -17,6 +17,7 @@ import { App } from "./App.js";
 import { request, setCredential } from "./session.js";
 import { Outcomes } from "./Outcomes.js";
 import { Policy } from "./Policy.js";
+import { QualityPanel } from "./QualityPanel.js";
 
 type User = { name: string; workspace: string; role: string };
 type Profiles = { activePath: string; profiles: { path: string; label: string }[] };
@@ -654,19 +655,7 @@ function Operations({ desk, admin, edit, save }: { desk: Desk; admin: boolean; e
             </button>
           )}
         </div>
-        {!latest && <p>Waiting for the first live run. Simulations stay outside this history.</p>}
-        {latest?.health?.map((s) => (
-          <div className="entry" key={s.sourceId}>
-            <b>{s.sourceLabel}</b>
-            <span>
-              {s.status} · {s.itemCount} items
-              {!s.lastGoodAt || Date.now() - Date.parse(s.lastGoodAt) > desk.interval * 2000
-                ? " · stale"
-                : ""}
-            </span>
-            <span>Last good {when(s.lastGoodAt)}</span>
-          </div>
-        ))}
+        <QualityPanel runs={desk.runs} interval={desk.interval} />
       </section>
       <section className="sheet">
         <div className="line">

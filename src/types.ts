@@ -1,3 +1,5 @@
+import type { QualityContract, QualityReport } from "../docs/quality.js";
+
 export type DataRecord = Record<string, unknown>;
 
 export type SourceKind = "html" | "rss" | "stooq" | "json";
@@ -8,12 +10,7 @@ export interface QuietHoursSettings {
   timezone?: "local" | string;
 }
 
-export interface SourceContract {
-  currency?: string;
-  minItems?: number;
-  requiredFields?: string[];
-  maxAgeMinutes?: number;
-}
+export type SourceContract = QualityContract;
 
 export interface BotSettings {
   sourceContracts?: Record<string, SourceContract>;
@@ -185,6 +182,7 @@ export interface Alert {
 }
 
 export interface SourceHealth {
+  quality?: QualityReport;
   status?: "healthy" | "degraded" | "failed";
   lastGoodAt?: string;
   sourceId: string;

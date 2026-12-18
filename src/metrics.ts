@@ -1,5 +1,10 @@
 import type { DeliveryReceipt, SourceHealth } from "./types.js";
 import type { SkippedRun } from "./state/operations.js";
+import type { QualityCheck } from "../docs/quality.js";
+
+const emptyHolds = (): Record<QualityCheck["code"], number> => ({
+  volume: 0, duplicate: 0, currency: 0, required: 0, freshness: 0, drop: 0, range: 0
+});
 
 export interface MetricsSnapshot {
   scrapeRunsTotal: number;
@@ -8,6 +13,8 @@ export interface MetricsSnapshot {
   lastRunDurationMs: number;
   deliveryAttempts: Record<DeliveryReceipt["status"], number>;
   sourceChecks: Record<NonNullable<SourceHealth["status"]>, number>;
+  withheldRows: number;
+  qualityHolds: Record<QualityCheck["code"], number>;
   skippedRuns: Record<SkippedRun["reason"], number>;
 }
 
@@ -18,6 +25,8 @@ const counters: MetricsSnapshot = {
   lastRunDurationMs: 0,
   deliveryAttempts: { accepted: 0, failed: 0, unknown: 0 },
   sourceChecks: { healthy: 0, degraded: 0, failed: 0 },
+  withheldRows: 0,
+  qualityHolds: emptyHolds(),
   skippedRuns: { duplicate: 0, overlap: 0, paused: 0 }
 };
 
@@ -38,6 +47,14 @@ export function recordScrapeRun(summary: {
 }): void {
   for (const source of summary.sourceHealth ?? []) {
     if (source.status) counters.sourceChecks[source.status] += 1;
+    if (source.quality?.status === "hold") {
+      counters.withheldRows += source.itemCount;
+      // Multiple bad fields can fail the same rule on a single source.
+      const reasons = new Set(source.quality.checks.filter(c => c.status === "hold").map(c => c.code));
+      for (const code of reasons) {
+        if (Object.hasOwn(counters.qualityHolds, code)) counters.qualityHolds[code] += 1;
+      }
+    }
   }
   counters.scrapeRunsTotal += 1;
   counters.alertsTotal += summary.alertCount;
@@ -70,6 +87,12 @@ export function formatPrometheusMetrics(snapshot = getMetricsSnapshot()): string
     "# HELP source_checks_total Live source checks by outcome",
     "# TYPE source_checks_total counter",
     ...Object.entries(snapshot.sourceChecks).map(([status, count]) => `source_checks_total{status="${status}"} ${count}`),
+    "# HELP quality_rows_held_total Records excluded by quality checks in completed live runs",
+    "# TYPE quality_rows_held_total counter",
+    `quality_rows_held_total ${snapshot.withheldRows}`,
+    "# HELP quality_holds_total Live source holds by reason, counted once per source and reason per run",
+    "# TYPE quality_holds_total counter",
+    ...Object.entries(snapshot.qualityHolds).map(([reason, count]) => `quality_holds_total{reason="${reason}"} ${count}`),
     "# HELP skipped_runs_total Skipped live runs by reason",
     "# TYPE skipped_runs_total counter",
     ...Object.entries(snapshot.skippedRuns).map(([reason, count]) => `skipped_runs_total{reason="${reason}"} ${count}`),
@@ -84,5 +107,7 @@ export function resetMetricsForTests(): void {
   counters.lastRunDurationMs = 0;
   counters.deliveryAttempts = { accepted: 0, failed: 0, unknown: 0 };
   counters.sourceChecks = { healthy: 0, degraded: 0, failed: 0 };
+  counters.withheldRows = 0;
+  counters.qualityHolds = emptyHolds();
   counters.skippedRuns = { duplicate: 0, overlap: 0, paused: 0 };
 }

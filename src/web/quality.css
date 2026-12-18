@@ -1,0 +1,226 @@
+.desk .quality-empty,
+.quality-panel > p {
+  margin: 10px 0 0;
+}
+.quality-layout {
+  display: grid;
+  grid-template-columns: minmax(245px, 0.75fr) minmax(0, 1.65fr);
+  gap: 24px;
+  align-items: start;
+  margin-top: 18px;
+}
+.quality-sources {
+  display: grid;
+  gap: 8px;
+  max-height: 65vh;
+  overflow-y: auto;
+  padding: 4px;
+  margin: -4px;
+}
+.desk .quality-sources button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  text-align: left;
+  padding: 14px;
+  gap: 6px;
+}
+.desk .quality-sources button[aria-pressed="true"] {
+  border-color: var(--brand);
+  background: var(--ok-bg);
+  box-shadow: inset 4px 0 var(--brand);
+}
+.quality-source-head,
+.quality-reading,
+.quality-caption,
+.quality-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.quality-source-head,
+.quality-caption {
+  justify-content: space-between;
+}
+.quality-source-head b {
+  font-size: 15px;
+}
+.quality-badge {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  width: fit-content;
+  background: var(--surface-soft);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 650;
+  border-radius: 6px;
+  padding: 4px 8px;
+  line-height: 1.4;
+}
+.quality-badge.pass {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+.quality-badge.hold {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+.quality-badge.failed {
+  background: var(--error-bg);
+  color: var(--error-text);
+}
+.quality-meta,
+.quality-caption {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 475;
+}
+.quality-detail {
+  min-width: 0;
+}
+.quality-detail h3 {
+  margin: 0 0 12px;
+  line-height: 1.25;
+  font-size: 1.22rem;
+  letter-spacing: -0.025em;
+}
+.quality-tools select {
+  flex: 1 1 215px;
+}
+.desk .quality-tools button {
+  padding-inline: 10px;
+  font-size: 13px;
+}
+.quality-chart {
+  display: flex;
+  margin: 14px 0 7px;
+  gap: 6px;
+}
+.desk .quality-chart button {
+  display: grid;
+  justify-items: center;
+  grid-template-columns: 1fr;
+  flex: 1 1 0;
+  max-width: 100px;
+  padding: 9px 0;
+  gap: 6px;
+  background: var(--surface-soft);
+  color: var(--text-secondary);
+  border: 2px solid transparent;
+}
+.desk .quality-chart .pass {
+  color: var(--ok-text);
+}
+.desk .quality-chart .hold {
+  color: var(--warn-text);
+}
+.desk .quality-chart .failed {
+  color: var(--error-text);
+}
+.desk .quality-chart button[aria-pressed="true"] {
+  background: var(--surface);
+  border-color: currentColor;
+}
+.quality-plot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 58px;
+  width: 100%;
+}
+.quality-plot i {
+  width: 56%;
+  background: currentColor;
+  opacity: 0.85;
+  border-radius: 3px;
+  max-width: 30px;
+}
+.quality-caption {
+  row-gap: 2px;
+}
+.quality-reading {
+  margin: 18px 0 5px;
+  font-size: 0.91rem;
+  font-variant-numeric: tabular-nums;
+}
+.quality-reading > span:not(.quality-badge) {
+  color: var(--text-secondary);
+}
+.desk .quality-advice {
+  font-size: 14px;
+  margin-top: 12px;
+  background: var(--surface-soft);
+  padding: 12px;
+  border-radius: 9px;
+}
+.quality-checks {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.quality-checks li {
+  padding: 11px 0;
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.quality-affected {
+  display: inline-block;
+  margin-left: 6px;
+  font-weight: 650;
+  color: var(--warn-text);
+}
+.quality-checks li p,
+.quality-preview details p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+.quality-preview {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.quality-preview details {
+  padding: 9px;
+}
+.quality-preview summary {
+  font-size: 0.86rem;
+  font-weight: 600;
+  margin-bottom: 6px;
+  cursor: pointer;
+}
+.quality-preview .status-pill {
+  flex-shrink: 0;
+}
+@media (max-width: 850px) {
+  .quality-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .quality-sources {
+    max-height: 36vh;
+  }
+}
+@media (max-width: 510px) {
+  .quality-tools select {
+    flex-basis: 100%;
+  }
+  .quality-chart {
+    flex-wrap: wrap;
+  }
+  .desk .quality-chart button {
+    flex: 0 0 calc(20% - 5px);
+  }
+  .quality-plot {
+    height: 36px;
+  }
+  .quality-checks li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}
