@@ -16,8 +16,8 @@
     <link rel="canonical" href="https://sebby1770.github.io/automated-data-scraper-bot/lab.html" />
     <link rel="icon" href="./assets/mark.png" />
     <link rel="stylesheet" href="./site.css?v=gates" />
-    <link rel="stylesheet" href="./lab.css" />
-    <script type="module" src="./lab.js"></script>
+    <link rel="stylesheet" href="./lab.css?v=copy" />
+    <script type="module" src="./lab.js?v=copy"></script>
   </head>
   <body>
     <a class="skip" href="#review">Skip to results</a>
@@ -45,8 +45,8 @@
             </p>
             <h1 id="lab-title">Source <em>lab.</em></h1>
             <p class="lead">
-              Compare two saved scrapes. Trace a price change, find duplicate records and catch missing fields
-              before they trigger a bad alert.
+              Compare two saved scrapes, trace price changes and fix gaps or duplicate records in a private
+              working copy.
             </p>
             <div class="lab-buttons">
               <button id="import" class="button primary" type="button">
@@ -109,7 +109,7 @@
             <button id="print" class="button ghost">Print summary</button>
           </div>
         </div>
-        <section class="verdict" id="verdict" aria-labelledby="decision">
+        <section class="verdict" id="verdict" aria-labelledby="decision" tabindex="-1">
           <div class="decision-row">
             <span class="lamp" aria-hidden="true" id="lamp"></span>
             <div>
@@ -124,6 +124,29 @@
           </div>
         </section>
         <p class="sr-only" role="status" id="announce"></p>
+        <section id="working" aria-labelledby="working-title" hidden>
+          <div class="copy-bar">
+            <div>
+              <h2 id="working-title">Working copy</h2>
+              <p>Edits stay in this tab until you leave. Your original files stay intact.</p>
+            </div>
+            <div class="lab-buttons">
+              <button id="undo-edit" class="button ghost">Undo last</button>
+              <button id="reset-edits" class="link">Reset all</button>
+              <button id="save-current" class="button ghost">Download CSV</button>
+              <button id="save-current-json" class="button ink">Download JSON</button>
+            </div>
+          </div>
+          <p class="edit-tip" id="formats">
+            JSON keeps the exact cell text for replay. CSV adds an apostrophe before formula-like values.
+            Both downloads include all current rows.
+          </p>
+          <p class="edit-tip" id="download-note" role="status"></p>
+          <details id="audit">
+            <summary id="edit-count"></summary>
+            <ol id="edit-history" reversed></ol>
+          </details>
+        </section>
         <div class="lab-switch" role="group" aria-label="View comparison">
           <button id="show-records" aria-pressed="true" aria-controls="record-panel">
             Records <span id="num-records"></span>
@@ -175,6 +198,10 @@
               </thead>
               <tbody id="values"></tbody>
             </table>
+            <div id="edit-actions">
+              <button id="edit-record" class="button ink">Edit current row</button>
+              <span id="edit-origin"></span>
+            </div>
             <button id="back" class="link">Back to results ↑</button>
           </article>
         </section>
@@ -217,11 +244,24 @@
             </p>
           </details>
           <details>
+            <summary>How do I correct a record?</summary>
+            <p>
+              Select a current record, choose Edit current row and enter a verified value. Preview the impact
+              before applying it. If the same key appears twice in the current file, you can also exclude one
+              occurrence. Original row numbers count data rows from one, skipping the header.
+            </p>
+            <p>
+              Each edit reruns the checks on your working copy. Undo the last change or reset all edits to
+              return to the original. Previous records are read-only.
+            </p>
+          </details>
+          <details>
             <summary>Where do my files go?</summary>
             <p>
               File contents stay in this browser tab. The comparison clears when you reload or select Clear
-              files. The CSV export contains the full comparison, including original values. Keep downloaded
-              copies private.
+              files. Export all CSV includes the full comparison with previous values. Download current CSV
+              saves just the edited file. Both exports prefix formula-like cells with an apostrophe for
+              spreadsheets. Keep downloaded copies private.
             </p>
             <p>
               For private workflows,
@@ -240,6 +280,35 @@
         ><a href="./#watch-desk">Watch desk</a><a href="./quotes.html">Compare quotes</a>
       </div>
     </footer>
+    <dialog id="edit-dialog" aria-labelledby="edit-title">
+      <div class="dialog-top">
+        <h2 id="edit-title">Edit current row</h2>
+        <button id="close-edit" type="button" aria-label="Close row editor">×</button>
+      </div>
+      <p id="edit-context"></p>
+      <div class="key-picker">
+        <label for="edit-field">Field</label>
+        <select id="edit-field"></select>
+      </div>
+      <label for="edit-value">New value</label>
+      <textarea id="edit-value" rows="3" autocomplete="off" spellcheck="false"></textarea>
+      <p class="edit-tip">Use a value you can verify. Applying changes only the working copy.</p>
+      <div class="lab-buttons">
+        <button id="preview-edit" class="button ink">Preview change</button>
+        <button id="exclude-row" class="link" hidden>Preview excluding this duplicate</button>
+      </div>
+      <p role="alert" id="edit-error"></p>
+      <div id="edit-impact" role="status" hidden>
+        <h3 id="edit-verdict"></h3>
+        <div id="edit-change"></div>
+        <div id="edit-metrics"></div>
+        <ul id="edit-reasons"></ul>
+      </div>
+      <div class="lab-buttons edit-footer">
+        <button id="apply-edit" class="button ink" disabled>Apply edit</button>
+        <button id="cancel-edit" class="link">Cancel</button>
+      </div>
+    </dialog>
     <dialog id="loader" aria-labelledby="dialog-title">
       <form id="compare-form" autocomplete="off">
         <div class="dialog-top">

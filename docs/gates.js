@@ -7,7 +7,9 @@ import {
   contractFor,
   auditSummary,
   settingsYaml,
-} from "./gate-model.js";
+} from "./gate-model.js?v=review";
+import { setupEvidence } from "./evidence.js";
+import { setupCorrections } from "./corrections.js";
 import { drawTimeline } from "./gate-chart.js";
 import { setupFiles } from "./gate-files.js";
 const el = (id) => document.getElementById(id);
@@ -25,6 +27,16 @@ const title = {
   range: "Numeric range",
 };
 let series, mapping, sample, selected, contract, results, defaults, autoplay;
+const review = setupEvidence(stop);
+const corrections = setupCorrections({
+  stop,
+  apply(data, index) {
+    series = data;
+    selected = index;
+    calculate();
+    el("evidence").focus();
+  },
+});
 function draw() {
   if (results) drawTimeline(el("chart"), el("bars"), results, contract, selected);
 }
@@ -91,6 +103,11 @@ function select(index) {
     }),
   );
   set("announcement", "Run " + run + ". " + rows(count) + ". " + note);
+  el("next-hold").disabled = !results.some((r, i) => i !== selected && r.quality.status === "hold");
+  review(series, entry, mapping, contract);
+  corrections.render(series, results, contract, selected);
+  const mode = sample ? "Sample catalogue" : "Local files";
+  set("mode", corrections.active() ? mode + " · Trial" : mode);
   draw();
 }
 function stop() {
@@ -105,6 +122,12 @@ function manual(index) {
 }
 el("prev").addEventListener("click", () => manual(selected - 1));
 el("next").addEventListener("click", () => manual(selected + 1));
+el("next-hold").addEventListener("click", () => {
+  for (let offset = 1; offset < results.length; offset++) {
+    const index = (selected + offset) % results.length;
+    if (results[index].quality.status === "hold") return manual(index);
+  }
+});
 el("play").addEventListener("click", () => {
   if (autoplay) return stop();
   if (!results) return;
@@ -129,7 +152,8 @@ function calculate() {
   } catch (e) {
     error = e.message;
   }
-  for (const key of ["save-json", "save-yaml", "play"]) el(key).disabled = !!error;
+  for (const key of ["save-json", "save-yaml", "play", "test-fix", "undo-trial", "reset-trial"])
+    el(key).disabled = !!error;
   set("invalid", error);
   for (const id of ["min-items", "minimum", "maximum"]) {
     el(id).setAttribute(
@@ -180,7 +204,7 @@ function load(data, fields, isSample = false) {
     defaults.min = 0;
     defaults.max = 1000000;
   }
-  set("mode", sample ? "Sample catalogue" : "Local files");
+  corrections.reset(data, fields, isSample);
   el("clear").hidden = sample;
   for (const node of document.querySelectorAll(".numeric")) node.hidden = !mapping.metric;
   set("min-label", "Min " + mapping.metric);
@@ -221,6 +245,7 @@ function download(name, data, type) {
 }
 el("save-json").addEventListener("click", () => {
   const report = auditSummary(results, mapping.source, contract, sample);
+  report.trial = corrections.metadata();
   download("quality-report.json", JSON.stringify(report, null, 2) + "\n", "application/json");
 });
 el("save-yaml").addEventListener("click", () =>

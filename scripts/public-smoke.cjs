@@ -34,7 +34,7 @@ async function audit(page, screen) {
   console.log("Passed desktop and mobile layout and accessibility checks for " + screen);
 }
 
-async function exerciseGates(page) {
+async function exerciseGates(page, corrected) {
   const click = selector => page.locator(selector).click();
   const text = async selector => (await page.locator(selector).textContent()).trim();
   const download = async selector => {
@@ -52,8 +52,43 @@ async function exerciseGates(page) {
   assert.equal(await text("#verdict"), "Held");
   await audit(page, "quality gates");
 
+  // Inspect the missing IDs, try a full replacement, then restore both originals.
+  await click("#inspect-run");
+  assert.equal(await text("#page-info"), "1–5 of 11");
+  await click("#forward-page");
+  assert.equal(await text("#page-info"), "6–10 of 11");
+  await page.locator("#find-id").fill("volume 20");
+  assert.equal(await text("#page-info"), "1–1 of 1");
+  assert.match(await text("#review-rows"), /Volume 20/);
+  await click("#test-fix");
+  assert.equal(await text("#fix-total"), "154 → 174");
+  assert.match(await text("#fix-impact"), /07, 08/);
+  await audit(page, "downstream correction preview");
+  await click("#dismiss-fix");
+  assert.equal(await text("#hold-count"), "4");
+  await click("#test-fix");
+  await click("#apply-fix");
+  assert.equal(await text("#hold-count"), "3");
+  await click("#next-hold");
+  assert.match(await text("#review-run"), /07/);
+  assert.match(await text("#review-context"), /06/);
+  await click("#test-fix");
+  await click("#apply-fix");
+  const trial = JSON.parse(await download("#save-json")).trial;
+  assert.deepEqual(trial.newlyPassing, [6,7]);
+  assert.deepEqual(trial.replacedRuns, [6,7]);
+  assert.equal(await text("#hold-count"), "2");
+  await click("#undo-trial");
+  assert.equal(await text("#hold-count"), "3");
+  await click("#test-fix");
+  await click("#apply-fix");
+  await click("#reset-trial");
+  await bars.nth(5).click();
+  assert.equal(await text("#hold-count"), "4");
+
   // When run 6 starts passing, it becomes the new baseline for run 7.
   const original = JSON.parse(await download("#save-json"));
+  assert.equal(original.trial, undefined);
   assert.equal(original.input, "synthetic");
   assert.equal(original.runs.length, 12);
   assert.equal(original.runs[6].baselineRun, 5);
@@ -95,8 +130,22 @@ async function exerciseGates(page) {
   assert.equal(await text("#verdict"), "Passed");
   await click("#next");
   assert.equal(await text("#verdict"), "Held");
+  assert.match(await text("#review-rows"), /SecretSKU2/);
+  await click("#test-fix");
+  await page.locator("#fix-file").setInputFiles(file("bad.csv","SKU,Other\nA,31"));
+  await page.locator("#fix-error:not(:empty)").waitFor();
+  assert.match(await text("#fix-error"), /Price/);
+  assert.equal(await page.locator("#apply-fix").isVisible(), false);
+  await page.locator("#fix-file").setInputFiles(file("private-fix.csv","SKU,Price\nSecretSKU1,19\nSecretSKU2,38"));
+  await page.locator("#fix-preview").waitFor();
+  await click("#apply-fix");
+  assert.equal(await text("#verdict"), "Passed");
   page.off("request", track);
   assert.deepEqual(requests, [], "Replaying local files must not initiate any requests");
+  const correctedReport = await download("#save-json");
+  assert.doesNotMatch(correctedReport, /private-|SecretSKU/);
+  assert.deepEqual(JSON.parse(correctedReport).trial.newlyPassing,[2]);
+  await click("#undo-trial");
   const raw = await download("#save-json");
   assert.doesNotMatch(raw, /private-run|SecretSKU/);
   const local = JSON.parse(raw);
@@ -108,6 +157,21 @@ async function exerciseGates(page) {
   assert.equal(await bars.count(), 12);
   assert.equal(await text("#hold-count"), "4");
   assert.equal(await page.locator("#clear").isVisible(), false);
+  assert.doesNotMatch(await text("body"), /SecretSKU|private-fix/);
+
+  // Feed the actual Source Lab download back into a gate replay.
+  await click("#upload");
+  await page.locator("#picker").setInputFiles(["previous", "current"].map((name,i) =>
+    file(i + ".csv",readFileSync(join(__dirname,"../docs/assets/catalogue-" + name + ".csv")))));
+  await click("#apply");
+  assert.equal(await text("#verdict"), "Held");
+  assert.match(await text("#review-rows"), /Duplicate ID/);
+  await click("#test-fix");
+  await page.locator("#fix-file").setInputFiles(file("working-copy.json",corrected));
+  await click("#apply-fix");
+  assert.equal(await text("#hold-count"), "0");
+  assert.equal(await text("#count"), "25 rows");
+  await click("#clear");
 }
 
 async function exerciseLab(page) {
@@ -126,6 +190,44 @@ async function exerciseLab(page) {
   assert.equal(await page.locator("#list button").count(), 1);
   assert.match(await text("#detail-title"), /Camp Lantern/);
   assert.equal(await text("#values .blank"), "Blank");
+  await click("#edit-record");
+  assert.equal(await page.locator("#edit-field").inputValue(), "3");
+  await page.locator("#edit-value").fill("39.95");
+  await click("#preview-edit");
+  await audit(page, "edit preview");
+  await click("#cancel-edit");
+  assert.equal(await page.locator("#working").isVisible(), false);
+  await click("#edit-record");
+  await page.locator("#edit-value").fill("39.95");
+  await click("#preview-edit");
+  await click("#apply-edit");
+  await decision("Hold for review");
+  assert.equal(await page.locator("#edit-history li").count(), 1);
+  await click("#inspect");
+  await page.locator("#list button").nth(1).click();
+  await click("#edit-record");
+  assert.match(await text("#edit-context"),/row 9/);
+  await click("#exclude-row");
+  await click("#apply-edit");
+  await decision("Checks passed");
+  await click("#edit-count");
+  await audit(page,"working copy history");
+  const currentFile = page.waitForEvent("download");
+  await click("#save-current");
+  const corrected = readFileSync(await (await currentFile).path(),"utf8");
+  const saved = parse(corrected,{columns:true});
+  assert.equal(saved.length,25);
+  assert.equal(saved.find(row => row.SKU === "TR-1003").Price,"39.95");
+  assert.deepEqual(saved.filter(row=>row.SKU === "TR-1008").map(row=>row.Warehouse),["Brisbane"]);
+  const currentJson = page.waitForEvent("download");
+  await click("#save-current-json");
+  const replayFile = readFileSync(await (await currentJson).path(),"utf8");
+  assert.deepEqual(JSON.parse(replayFile),saved);
+  await click("#undo-edit");
+  await decision("Hold for review");
+  page.once("dialog", dialog=>dialog.accept());
+  await click("#reset-edits");
+  assert.equal(await page.locator("#working").isVisible(), false);
   await click("#inspect");
   assert.equal(await page.locator("#list button").count(), 3);
   await click('[data-group="removed"].meter');
@@ -205,6 +307,7 @@ async function exerciseLab(page) {
   await page.locator("#after-text").fill("Other,Amount\nP1,8");
   assert.equal(await page.locator("#apply").isDisabled(), true);
   await click("#cancel");
+  return replayFile;
 }
 
 async function exercise(page, root) {
@@ -223,9 +326,9 @@ async function exercise(page, root) {
   await page.goto(root.href);
   await page.locator(".replay-link").waitFor();
   await audit(page, "watch desk");
-  await exerciseGates(page);
+  const corrected = await exerciseLab(page);
   await page.goto(root.href);
-  await exerciseLab(page);
+  await exerciseGates(page,corrected);
   await page.goto(root.href);
   await page.locator('[data-copies="1"]').click();
   assert.equal(await page.locator("#mini-label").textContent(), "Extra cost");

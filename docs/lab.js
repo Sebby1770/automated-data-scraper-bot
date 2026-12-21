@@ -1,6 +1,16 @@
 /* global structuredClone, document, window, fetch, Blob, URL, Option, setTimeout, requestAnimationFrame */
-import { parseSnapshot, compareSnapshots, diffCsv } from "./snapshot-model.js";
+import { parseSnapshot, compareSnapshots, diffCsv, MAX_SNAPSHOT_BYTES } from "./snapshot-model.js";
 import { filePicker } from "./lab-files.js";
+import {
+  createCopy,
+  currentCsv,
+  currentJson,
+  hasDuplicate,
+  originalRow,
+  previewCell,
+  previewExclusion,
+  undo,
+} from "./lab-edits.js";
 
 const el = (id) => document.getElementById(id);
 const set = (id, text) => {
@@ -29,7 +39,7 @@ const colors = {
 const statuses = Object.keys(labels);
 const cases = { issues: "Supplier update", clean: "Corrected file", schema: "Missing column" };
 const pageSize = 6;
-let sample, result, active, matching, offset, picked;
+let sample, result, active, matching, offset, picked, pending;
 const keyName = (field) => field.name.toLowerCase();
 const viewValue = (row, index) => (!row || index < 0 ? "—" : row[index].trim() ? row[index] : "Blank");
 const isNarrow = () => window.matchMedia("(max-width: 760px)").matches;
@@ -168,6 +178,8 @@ function nameFor(row) {
 function showDetail(r) {
   const panel = el("detail");
   panel.hidden = !r;
+  el("edit-actions").hidden = !r?.after;
+  set("edit-origin", r?.after ? "Original data row " + originalRow(active.copy, r.after) : "");
   el("values").replaceChildren();
   for (const id of ["badge", "detail-title", "detail-note", "key"]) set(id, "");
   if (!r) return;
@@ -244,7 +256,7 @@ function renderPage() {
   el("prev").disabled = offset === 0;
   el("next").disabled = offset + pageSize >= matching.length;
 }
-function filter() {
+function filter(focusRow) {
   const query = el("search").value.trim().toLowerCase();
   const group = el("status").value;
   const fieldIndex = group.startsWith("blank/") ? Number(group.slice(6)) : -1;
@@ -262,13 +274,14 @@ function filter() {
       )
     );
   });
-  offset = 0;
-  picked = matching.find((r) => r.status === "changed") || matching[0];
-  if (matching.indexOf(picked) >= pageSize) picked = matching[0];
+  const target = focusRow ? matching.findIndex((r) => r.after === focusRow) : -1;
+  offset = target < 0 ? 0 : Math.floor(target / pageSize) * pageSize;
+  picked = matching[target] || matching.slice(0, pageSize).find((r) => r.status === "changed") || matching[0];
   renderPage();
 }
 
-function display(before, after, key, names, mode = "") {
+function display(before, copy, key, names, mode = "", focusRow) {
+  const after = copy.current;
   const report = compareSnapshots(before, after, key);
   const title = report.fields.find(
     (f) => ["title", "name", "headline", "product"].includes(keyName(f)) && f.name !== key,
@@ -283,7 +296,7 @@ function display(before, after, key, names, mode = "") {
         f.afterFilled < after.rows.length,
     )
     .map((f) => f.afterIndex);
-  active = { before, after, key, mode, title, gaps };
+  active = { before, after, key, mode, title, gaps, copy, names };
   el("notice").hidden = true;
   el("review").hidden = false;
   el("samples").hidden = !mode;
@@ -292,6 +305,7 @@ function display(before, after, key, names, mode = "") {
   for (const b of document.querySelectorAll("[data-case]"))
     b.setAttribute("aria-pressed", String(b.dataset.case === mode));
   renderScope();
+  renderHistory(copy);
   set("num-fields", report.fields.length);
   set("num-records", report.records.length);
   const hold = report.status === "hold";
@@ -320,13 +334,159 @@ function display(before, after, key, names, mode = "") {
   el("search").value = "";
   renderFields();
   showFields(false);
-  filter();
+  filter(focusRow);
   set(
     "summary",
     (mode ? "" : names.join(" → ") + " · ") +
+      (copy.edits.length ? "Working copy · " + editCount(copy.edits.length) + " · " : "") +
       statuses.map((s) => labels[s] + " " + report.counts[s]).join(" · "),
   );
 }
+
+function describeEdit(copy, edit) {
+  const { origin, previous, next, column } = edit;
+  const line = node("div", null, "edit-description");
+  line.append(
+    node("strong", "Row " + origin + " · " + (next ? copy.current.columns[column] : "Exclude duplicate")),
+  );
+  if (next) {
+    const quote = (value) => (value ? JSON.stringify(value) : "Blank");
+    line.append(node("span", quote(previous[column]) + " → " + quote(next[column])));
+  } else {
+    // Show all field values so even near-identical duplicates can be distinguished.
+    line.append(
+      node(
+        "span",
+        previous.map((value, i) => copy.current.columns[i] + " " + JSON.stringify(value)).join(" · "),
+      ),
+    );
+  }
+  return line;
+}
+
+function editCount(count) {
+  return count + (count === 1 ? " edit" : " edits");
+}
+
+function renderHistory(copy) {
+  set("download-note", "");
+  const count = copy.edits.length;
+  el("working").hidden = !count;
+  if (!count) el("audit").open = false;
+  set("edit-count", editCount(count) + " · Review history");
+  const list = el("edit-history");
+  list.replaceChildren();
+  for (const edit of copy.edits.slice().reverse()) {
+    const item = node("li");
+    item.append(describeEdit(copy, edit));
+    list.append(item);
+  }
+}
+
+function refresh(copy, row) {
+  const { before, key, names, mode } = active;
+  display(before, copy, key, names, mode, row);
+  el("verdict").focus({ preventScroll: true });
+  el("verdict").scrollIntoView();
+}
+
+function clearPreview() {
+  pending = null;
+  el("edit-impact").hidden = true;
+  el("apply-edit").disabled = true;
+  set("apply-edit", "Apply edit");
+  for (const id of ["edit-error", "edit-verdict", "edit-change", "edit-metrics", "edit-reasons"]) set(id, "");
+}
+
+function chooseField() {
+  clearPreview();
+  el("edit-value").value = picked.after[el("edit-field").value];
+}
+
+function openEditor() {
+  const { copy, after, key } = active;
+  const row = picked.after;
+  const blank = row.findIndex((value) => !value.trim());
+  const field = picked.status === "invalid" ? key : picked.changes[0];
+  const preferred = picked.status !== "invalid" && blank >= 0 ? blank : after.columns.indexOf(field);
+  set("edit-context", "Original data row " + originalRow(copy, row) + " · " + nameFor(picked));
+  el("edit-field").replaceChildren(...after.columns.map((name, i) => new Option(name, String(i))));
+  el("edit-field").selectedIndex = Math.max(0, preferred);
+  el("exclude-row").hidden = !hasDuplicate(copy, row, key);
+  chooseField();
+  el("edit-dialog").showModal();
+  el("edit-value").focus();
+}
+
+function previewEdit(exclude) {
+  clearPreview();
+  const { before, copy, key } = active;
+  const column = Number(el("edit-field").value);
+  const value = el("edit-value").value;
+  try {
+    // Textareas normalise line endings, including before the first keystroke.
+    const original = picked.after[column];
+    const next = original.replace(/\r\n?/g, "\n") === value ? original : value;
+    pending = exclude
+      ? previewExclusion(copy, picked.after, key)
+      : previewCell(copy, picked.after, column, next);
+  } catch (error) {
+    set("edit-error", error.message);
+    return;
+  }
+  const report = compareSnapshots(before, pending.current, key);
+  const impact = el("edit-impact");
+  const hold = report.status === "hold";
+  impact.classList.toggle("hold", hold);
+  set("edit-verdict", hold ? "Would stay on hold" : "Would pass checks");
+  if (hold && result.status !== "hold") set("edit-verdict", "Would need review");
+  el("edit-change").replaceChildren(describeEdit(pending, pending.edits.at(-1)));
+  for (const [label, from, to] of [
+    ["Issues", result.reasons.length, report.reasons.length],
+    ["Unmatched", result.counts.invalid, report.counts.invalid],
+    ["Changed", result.counts.changed, report.counts.changed],
+    ["Rows", copy.current.rows.length, pending.current.rows.length],
+  ]) {
+    const item = node("span", label);
+    item.append(node("strong", from + " → " + to));
+    el("edit-metrics").append(item);
+  }
+  el("edit-reasons").replaceChildren(...report.reasons.map((reason) => node("li", reason)));
+  impact.hidden = false;
+  el("apply-edit").disabled = false;
+  set("apply-edit", exclude ? "Exclude row" : "Apply edit");
+  el("apply-edit").scrollIntoView({ block: "nearest" });
+}
+
+el("edit-record").addEventListener("click", openEditor);
+el("edit-field").addEventListener("change", chooseField);
+el("edit-value").addEventListener("input", clearPreview);
+el("preview-edit").addEventListener("click", () => previewEdit(false));
+el("exclude-row").addEventListener("click", () => previewEdit(true));
+el("apply-edit").addEventListener("click", () => {
+  if (!pending) return;
+  const copy = pending;
+  const last = copy.edits.at(-1);
+  const keyIndex = copy.current.columns.indexOf(active.key);
+  const selected = last.next || copy.current.rows.find((row) => row[keyIndex].trim() === picked.id);
+  el("edit-dialog").close();
+  refresh(copy, selected);
+});
+for (const id of ["close-edit", "cancel-edit"])
+  el(id).addEventListener("click", () => el("edit-dialog").close());
+el("edit-dialog").addEventListener("close", () => {
+  clearPreview();
+  set("edit-context", "");
+  el("edit-value").value = "";
+  el("edit-field").replaceChildren();
+});
+el("undo-edit").addEventListener("click", () => {
+  const { copy } = active;
+  refresh(undo(copy), copy.edits.at(-1).previous);
+});
+el("reset-edits").addEventListener("click", () => {
+  if (confirmDiscard()) refresh(createCopy(active.copy.source));
+});
 
 function loadSample(mode) {
   if (!sample) return;
@@ -342,31 +502,61 @@ function loadSample(mode) {
     after.columns.pop();
     for (const row of after.rows) row.pop();
   }
-  display(before, after, "SKU", [], mode);
+  display(before, createCopy(after), "SKU", [], mode);
 }
-function download() {
-  const blob = new Blob([diffCsv(result)], { type: "text/csv;charset=utf-8" });
+function download(data, file) {
+  const type = file.endsWith(".json") ? "application/json" : "text/csv;charset=utf-8";
+  const blob = new Blob([data], { type });
+  if (file.startsWith("corrected-")) {
+    set(
+      "download-note",
+      blob.size > MAX_SNAPSHOT_BYTES
+        ? "This download exceeds the 512 KiB replay limit. Keep a smaller export for Quality Gates."
+        : "",
+    );
+  }
   const a = node("a");
   a.href = URL.createObjectURL(blob);
-  a.download = (active.mode ? "sample-" : "") + "snapshot-diff.csv";
+  a.download = (active.mode ? "sample-" : "") + file;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+function confirmDiscard() {
+  return (
+    !active?.copy.edits.length ||
+    window.confirm("Discard all working copy edits? Download the current file first to keep a copy.")
+  );
+}
+
+// Guard the actual replacement, so cancelling the file picker leaves edits intact.
+el("compare-form").addEventListener(
+  "submit",
+  (event) => {
+    if (!confirmDiscard()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  },
+  { capture: true },
+);
 filePicker((a, b, key, names) => {
-  display(a, b, key, names);
+  display(a, createCopy(b), key, names);
   requestAnimationFrame(() => el("review").focus());
 });
 for (const b of document.querySelectorAll("[data-case]"))
-  b.addEventListener("click", () => loadSample(b.dataset.case));
+  b.addEventListener("click", () => {
+    if (confirmDiscard()) loadSample(b.dataset.case);
+  });
 el("clear").addEventListener("click", () => {
+  if (!confirmDiscard()) return;
   if (sample) {
     loadSample("issues");
     el("import").focus();
   } else window.location.reload();
 });
-el("search").addEventListener("input", filter);
-el("status").addEventListener("change", filter);
+el("search").addEventListener("input", () => filter());
+el("status").addEventListener("change", () => filter());
 el("back").addEventListener("click", () => el("list").querySelector('[aria-pressed="true"]')?.focus());
 for (const [id, n] of [
   ["next", 1],
@@ -387,7 +577,13 @@ el("inspect").addEventListener("click", () => {
     el("show-fields").focus();
   } else focusStatus("changed");
 });
-el("export").addEventListener("click", download);
+el("export").addEventListener("click", () => download(diffCsv(result), "snapshot-diff.csv"));
+el("save-current").addEventListener("click", () =>
+  download(currentCsv(active.after), "corrected-current.csv"),
+);
+el("save-current-json").addEventListener("click", () =>
+  download(currentJson(active.after), "corrected-current.json"),
+);
 el("print").addEventListener("click", () => window.print());
 
 async function sampleFile(which) {

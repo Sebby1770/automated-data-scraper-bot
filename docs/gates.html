@@ -17,7 +17,8 @@
     <link rel="icon" href="./assets/mark.png" />
     <link rel="stylesheet" href="./site.css?v=gates" />
     <link rel="stylesheet" href="./gates.css" />
-    <script type="module" src="./gates.js"></script>
+    <link rel="stylesheet" href="./review.css" />
+    <script type="module" src="./gates.js?v=review"></script>
   </head>
   <body>
     <a href="#results" class="skip">Skip to results</a>
@@ -47,8 +48,8 @@
               <h1 id="gate-title">Quality <em>gates.</em></h1>
             </div>
             <p>
-              Would a partial scrape trigger a bad alert? Replay saved runs and see which records would reach
-              your rules.
+              Replay saved runs, find the records behind a hold and test a correction before it reaches your
+              rules.
             </p>
             <div class="actions">
               <button class="button primary" id="upload">
@@ -102,13 +103,82 @@
               <p id="explanation"></p>
               <p class="mono" id="baseline"></p>
               <div id="checks"></div>
+              <div class="inspect-actions">
+                <a id="inspect-run" href="#evidence">Inspect records ↓</a>
+                <a href="#limits">Set limits ↓</a>
+              </div>
               <p class="sr-only" id="announcement" role="status"></p>
             </section>
           </div>
         </div>
       </section>
       <div id="invalid" class="wrap" role="alert"></div>
-      <section class="wrap settings" aria-labelledby="tune-title">
+      <section id="evidence" class="wrap evidence" tabindex="-1" aria-labelledby="review-title">
+        <div class="tune-head">
+          <h2 id="review-title">Record evidence<span class="period">.</span></h2>
+          <div class="actions">
+            <button id="next-hold" class="button light">Next hold →</button>
+            <button id="test-fix" class="button dark">Test corrected sample</button>
+          </div>
+        </div>
+        <div id="trial" hidden>
+          <div role="status">
+            <strong id="trial-title"></strong>
+            <p id="trial-change"></p>
+          </div>
+          <div class="actions">
+            <button id="undo-trial" class="plain">Undo last</button>
+            <button id="reset-trial" class="plain">Restore all</button>
+          </div>
+        </div>
+        <div class="review-grid">
+          <div class="review-side">
+            <p class="mono" id="review-run"></p>
+            <h3 id="review-count"></h3>
+            <p id="review-context"></p>
+            <div id="review-strip" aria-hidden="true"></div>
+            <div id="review-groups" role="group" aria-label="Show records by finding"></div>
+          </div>
+          <div class="review-data">
+            <div class="review-controls">
+              <h3 id="review-view"></h3>
+              <input
+                aria-label="Find identifier in this group"
+                id="find-id"
+                type="search"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="Find an ID in this group"
+                maxlength="4096"
+              />
+            </div>
+            <table aria-labelledby="review-view" id="evidence-table">
+              <thead>
+                <tr>
+                  <th scope="col" id="review-key">ID</th>
+                  <th scope="col" id="review-before">Baseline</th>
+                  <th scope="col" id="review-now">Current</th>
+                  <th scope="col">Finding</th>
+                </tr>
+              </thead>
+              <tbody id="review-rows"></tbody>
+            </table>
+            <p id="review-empty" hidden>No matching records. Try a shorter ID or another group.</p>
+            <div class="review-paging">
+              <span id="page-info" role="status"></span>
+              <div class="actions">
+                <button id="back-page" aria-label="Previous records">←</button>
+                <button id="forward-page" aria-label="Next records">→</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="review-foot">
+          <p id="review-note"></p>
+          <a href="./lab.html" target="_blank" rel="noopener">Edit a copy in Source Lab ↗</a>
+        </div>
+      </section>
+      <section class="wrap settings" id="limits" aria-labelledby="tune-title">
         <div class="tune-head">
           <h2 id="tune-title">Set the limits<span class="period">.</span></h2>
           <div class="actions">
@@ -192,6 +262,20 @@
             </p>
           </details>
           <details>
+            <summary>How do I test a correction?</summary>
+            <p>
+              Select a run and inspect the matching IDs. In Source Lab, open your baseline and current
+              exports, edit the current copy and save it. Return here and choose Test replacement. Use a
+              complete CSV or JSON export with the same ID and numeric fields. Check the later runs in the
+              preview too.
+            </p>
+            <p>
+              Changes stay in this tab until you undo them, load another series or leave. Replacing a run
+              never writes to the original file. The sample offers a second synthetic export for runs 03, 06,
+              07 and 09.
+            </p>
+          </details>
+          <details>
             <summary>How do I roll this out?</summary>
             <p>
               Review the configuration for an approved source, back it up and try a dry run. Check the results
@@ -249,6 +333,30 @@
       <div class="actions">
         <button class="button dark" id="apply" disabled>Replay files</button
         ><button id="cancel" class="plain">Cancel</button>
+      </div>
+    </dialog>
+    <dialog id="correction" aria-labelledby="correction-title">
+      <div class="tune-head">
+        <h2 id="correction-title">Test a correction</h2>
+        <button id="dismiss-fix" class="plain">Cancel</button>
+      </div>
+      <p id="fix-guide"></p>
+      <label id="fix-label"
+        >Choose a replacement CSV or JSON
+        <input id="fix-file" type="file" accept=".csv,.json,text/csv,application/json" />
+      </label>
+      <p id="fix-error" role="alert"></p>
+      <div id="fix-preview" hidden>
+        <div id="fix-result">
+          <p class="mono">Rows available to rules</p>
+          <strong id="fix-total"></strong>
+          <p id="fix-impact" role="status"></p>
+        </div>
+        <h3>Replay impact</h3>
+        <p id="fix-reasons"></p>
+        <ol id="fix-steps"></ol>
+        <p class="fix-disclaimer">Only this tab will change. Your files and running bot stay untouched.</p>
+        <button class="button dark" id="apply-fix">Use in replay</button>
       </div>
     </dialog>
   </body>

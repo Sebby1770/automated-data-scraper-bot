@@ -2,7 +2,7 @@
 
 [Visit the website and try the interactive watch desk](https://sebby1770.github.io/automated-data-scraper-bot/)
 
-[Replay 12 runs with quality gates](https://sebby1770.github.io/automated-data-scraper-bot/gates.html) · [Configure live checks](#quality-gates)
+[Investigate held runs in Quality Gates](https://sebby1770.github.io/automated-data-scraper-bot/gates.html) · [Replay offline](#replay-offline) · [Configure live checks](#configure-a-source)
 
 [Compare two saved scrapes in Source Lab](https://sebby1770.github.io/automated-data-scraper-bot/lab.html) · [Run an offline quality check](#source-lab)
 
@@ -34,6 +34,27 @@ Open [Quality gates](https://sebby1770.github.io/automated-data-scraper-bot/gate
 
 The replay treats the selected ID as a trimmed, case-sensitive identifier and converts plain numeric strings in the selected measurement column. It models these checks on exported records. It cannot test your live parser, delivery settings or source freshness. Configure equivalent identity fields and numeric transforms in the live source. Check that both produce the same values. **Export report** includes the settings, run numbers, baselines, counts and check results. Filenames and record values are omitted.
 
+### Investigate a hold
+
+Choose **Inspect records** on run 06. The 11 missing titles came from run 05, the last accepted baseline. Search for `Volume 20` to see its old price. **Next hold** jumps between problems. Run 09 has two rows with the same title. Both are flagged for inspection, while the uniqueness check counts one excess copy. Missing IDs provide context for the volume check. They do not trigger a hold on their own.
+
+Choose **Test corrected sample** on run 06. The second synthetic export would bring the total available to rules from 154 to 174. Runs 07 and 08 would now use run 06 as their baseline. **Use in replay** applies that change only in this tab. Restore individual runs in reverse order or restore all. The trial comparison uses the current limits on both the original and working series. Its JSON report records the affected run numbers and aggregate changes under `trial`.
+
+For local data, inspect the affected rows, [edit a working copy](#edit-a-working-copy) in Source Lab and use **Test replacement** on the original run. Choose a complete corrected export. Review every new hold before applying it. Nothing is sent between tabs. Leaving or clearing the replay discards the trial.
+
+### Replay offline
+
+From the project root with dependencies installed, run this example. The first export passes. The second has a duplicate SKU and a missing price, so the command exits with code 1.
+
+```bash
+npm run --silent gates -- --settings docs/assets/catalogue-checks.yml --key SKU \
+  docs/assets/catalogue-previous.csv docs/assets/catalogue-current.csv
+```
+
+Use **Save YAML** in Quality Gates for your own settings. Supply the exported fragment (up to 64 KiB) and 2–12 local CSV or JSON files in chronological order. The first export must contain the configured fields. Later runs with missing values face the same checks as in the browser. Use `--source` to select among multiple contracts. The numeric field comes from the contract. An optional `--metric` must match it.
+
+Add `--json` for the same aggregate report as the browser. The command reads regular files locally and exits with 0 when all runs pass, 1 when any run is held and 2 for an input error. It leaves live baselines and delivery queues untouched.
+
 ### Configure a source
 
 **Save YAML** produces a settings fragment. Merge its source entry into your private profile under `settings.sourceContracts` and preserve the rest of your configuration. For example, this fragment fits the existing retail demo.
@@ -60,6 +81,10 @@ A configured contract also checks for duplicate item IDs. The drop and range lim
 
 ### Operate and recover
 
+**Operations → Incident history** groups consecutive holds and failures for each source across up to 200 loaded runs. Jump to the first issue, latest problem or first confirmed recovery. Missing checks and unknown results count as gaps. Only a confirmed pass closes an incident. Open durations stop at the last confirmed issue. The actual start may predate the loaded history.
+
+**Download all incidents** saves a JSON summary with dates, causes and counts, including whole batches held back. Source aliases are local to that export. Record text, original IDs, filenames and raw errors stay out of the summary.
+
 Use a dry run in **Watch controls** for an approved profile. A dry run may fetch the configured sources. It reads the current baseline without replacing it. On a live run, **Operations** shows each source's history. Select a point to inspect its checks, previous count and any recovery. Only an accepted live result can update the count stored in `operations.sqlite`, scoped by workspace, profile and source ID. A failed fetch leaves the prior count intact.
 
 For a persistent drop, compare two complete exports in [Source Lab](https://sebby1770.github.io/automated-data-scraper-bot/lab.html) and verify the change with the provider. If the catalogue has legitimately shrunk, review the minimum and percentage together, test the new limits and check the next accepted live run. Use a distinct source ID when replacing a feed with an unrelated dataset. The [recovery guide](strategy/RECOVERY.md) covers backup and retention.
@@ -69,6 +94,15 @@ For a persistent drop, compare two complete exports in [Source Lab](https://sebb
 Compare two exports before acting on a change. Open [Source Lab](https://sebby1770.github.io/automated-data-scraper-bot/lab.html) and try **Supplier update**. In this synthetic catalogue the Overland tent falls from 349.00 to 299.00. The lantern loses its price and the daypack appears twice. **See new blanks** and **See unmatched** take you straight to the affected records. Select **Corrected file** to see the result after the supplier resolves both problems. **Missing column** shows how the checks catch a lost Warehouse field.
 
 To compare your own data, choose **Compare my files**. Paste or drop two CSV or JSON exports and select a stable identifier present in both. For example, save two readings exports from the [watch desk](https://sebby1770.github.io/automated-data-scraper-bot/#watch-desk) with the same filters, then choose a unique title or observation. The browser reads your files in memory. Clear the comparison with **Clear files**. The printable summary contains counts and field profiles. **Export all CSV** includes the original values from both snapshots regardless of filters. Protect these files as you would the original data.
+
+### Edit a working copy
+
+1. In **Supplier update**, use **See new blanks** and **Edit current row**. Preview `39.95` for the sample lantern price, then apply it. The duplicate still needs review.
+2. Choose **See unmatched**. Select the Sydney daypack on original data row 9. Preview excluding that duplicate and check the decision before applying. The Brisbane row remains. For your own files, confirm the right value or duplicate with your source before changing anything.
+3. Review the edit history, undo the last change or reset all. Previous-only records stay read-only. The original files stay intact.
+4. Save the current copy before leaving. **Download JSON** keeps the compared cell text, including negative values and leading zeroes, as strings. **Download CSV** adds an apostrophe before spreadsheet-sensitive values. Both downloads contain all current records, including private data. The comparison CSV is a separate report.
+
+To reproduce the complete workflow, load [the previous catalogue](docs/assets/catalogue-previous.csv) and [the current catalogue](docs/assets/catalogue-current.csv) into Quality Gates. Put the previous file first. Choose `SKU` and `Price`. Test the downloaded JSON as the second run. With the default local limits, the corrected 25-row run passes.
 
 ### Offline command
 

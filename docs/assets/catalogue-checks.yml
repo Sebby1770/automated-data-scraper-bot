@@ -1,0 +1,10 @@
+settings:
+  sourceContracts:
+    "catalogue":
+      minItems: 5
+      maxDropPercent: 30
+      requiredFields: ["SKU"]
+      numericRanges:
+        "Price":
+          min: 1
+          max: 2000

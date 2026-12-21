@@ -3,15 +3,16 @@ import { assessQuality } from "./quality.js";
 export const initialLimits = { minItems: 5, maxDropPercent: 30, min: 1, max: 100 };
 export const demo = { source: "retail-demo-books", key: "title", metric: "price" };
 
-export function exampleSeries() {
+export function exampleSeries(corrected = false) {
   const volumes = [16, 18, 17, 19, 20, 9, 12, 18, 19, 21, 20, 22];
+  if (corrected) volumes[5] = volumes[6] = 20;
   return volumes.map((count, i) => {
     const items = Array.from({ length: count }, (_, j) => {
       const title = "Volume " + (j + 1);
       return { id: title, data: { title, price: 12 + ((i * 5 + j * 3) % 54) } };
     });
-    if (i === 2) items[3].data.price = 350;
-    if (i === 8) items[4] = { ...items[0] };
+    if (!corrected && i === 2) items[3].data.price = 350;
+    if (!corrected && i === 8) items[4] = { ...items[0] };
     return { name: "Catalogue " + String(i + 1).padStart(2, "0"), items };
   });
 }
@@ -63,18 +64,18 @@ export function contractFor(mapping, limits) {
 // columns must surface as failed checks instead of silently skipping a file.
 export function mapSnapshots(files, mapping) {
   if (files.length < 2 || files.length > 12) throw new Error("Choose between 2 and 12 files.");
-  const { key, metric } = mapping;
-  return files.map(({ name, snapshot }) => {
-    const k = snapshot.columns.indexOf(key),
-      v = snapshot.columns.indexOf(metric);
-    const items = snapshot.rows.map((row) => {
-      const id = (row[k] ?? "").trim();
-      const data = { [key]: id };
-      if (metric) data[metric] = bound(row[v]);
-      return { id, data };
-    });
-    return { name, items };
+  return files.map((file) => mapSnapshot(file, mapping));
+}
+export function mapSnapshot({ name, snapshot }, { key, metric }) {
+  const k = snapshot.columns.indexOf(key),
+    v = snapshot.columns.indexOf(metric);
+  const items = snapshot.rows.map((row) => {
+    const id = (row[k] ?? "").trim();
+    const data = { [key]: id };
+    if (metric) data[metric] = bound(row[v]);
+    return { id, data };
   });
+  return { name, items };
 }
 export function replay(series, contract) {
   let previous;

@@ -1,19 +1,11 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useRef, type Ref } from "react";
 import { CheckCircle2, CircleDashed, CircleX, PauseCircle } from "lucide-react";
-import type { SourceHealth } from "../types.js";
+import { analyzeHistory, checkNames, needsAttention, state, type Reading } from "../incidents.js";
+import { Incidents } from "./Incidents.js";
 import type { QualityReport } from "../../docs/quality.js";
 import type { Desk } from "./Workspace.js";
 import "./quality.css";
 
-const checkNames = {
-  volume: "Record count",
-  duplicate: "Unique IDs",
-  currency: "Currency",
-  required: "Required field",
-  freshness: "Freshness",
-  drop: "Volume change",
-  range: "Numeric range",
-};
 const outcomes = {
   pass: { text: "Passed", Icon: CheckCircle2 },
   hold: { text: "Held", Icon: PauseCircle },
@@ -25,13 +17,6 @@ type State = keyof typeof outcomes;
 const when = (time: string) =>
   new Date(time).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" });
 const records = (count: number) => count + (count === 1 ? " record" : " records");
-
-function state(s: SourceHealth): State {
-  if (s.status === "failed") return "failed";
-  if (s.status === "degraded" || s.quality?.status === "hold") return "hold";
-  if (s.status === "healthy" || s.quality?.status === "pass") return "pass";
-  return "unknown";
-}
 
 function Badge({ status, text }: { status: State; text?: string }) {
   const { Icon } = outcomes[status];
@@ -67,34 +52,27 @@ export function QualityChecks({ report }: { report: QualityReport }) {
   );
 }
 
-type Reading = { id: string; started: string; source: SourceHealth };
-function sourceHistory(runs: Desk["runs"]) {
-  const bySource = new Map<string, Reading[]>();
-  for (const run of runs) {
-    for (const source of run.health ?? []) {
-      const readings = bySource.get(source.sourceId) ?? [];
-      readings.push({ id: run.id, started: run.started, source });
-      bySource.set(source.sourceId, readings);
-    }
-  }
-  return bySource;
-}
-
-function needsAttention(source: SourceHealth) {
-  return state(source) === "hold" || state(source) === "failed";
-}
-
 function statusText(readings: Reading[], index: number) {
-  const status = state(readings[index].source);
-  if (status === "pass" && readings[index + 1] && needsAttention(readings[index + 1].source)) {
-    return "Recovered";
-  }
-  return outcomes[status].text;
+  const reading = readings[index];
+  return reading.recovered ? "Recovered" : outcomes[state(reading.source)].text;
 }
 
 export function QualityPanel({ runs, interval }: Pick<Desk, "runs" | "interval">) {
-  const history = useMemo(() => sourceHistory(runs), [runs]);
+  const { history, incidents, runCount } = useMemo(() => analyzeHistory(runs), [runs]);
   const [chosen, setChosen] = useState("");
+  const [runId, setRunId] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const origin = useRef<HTMLButtonElement>(null);
+  function backToIncidents() {
+    const target = origin.current?.isConnected ? origin.current : document.getElementById("incident-title");
+    target?.focus();
+  }
+  function inspect(reading: Reading, link: HTMLButtonElement) {
+    origin.current = link;
+    setChosen(reading.source.sourceId);
+    setRunId(reading.id);
+    requestAnimationFrame(() => heading.current?.focus());
+  }
   if (!runs.length)
     return (
       <p className="quality-empty">
@@ -122,6 +100,7 @@ export function QualityPanel({ runs, interval }: Pick<Desk, "runs" | "interval">
           : "The latest run has no source details."}{" "}
         Select a source and a run to inspect the checks.
       </p>
+      <Incidents incidents={incidents} runCount={runCount} inspect={inspect} />
       <div className="quality-layout">
         <div className="quality-sources" role="group" aria-label="Source history">
           {sources.map((readings) => {
@@ -132,7 +111,10 @@ export function QualityPanel({ runs, interval }: Pick<Desk, "runs" | "interval">
                 key={s.sourceId}
                 type="button"
                 aria-pressed={selected === readings}
-                onClick={() => setChosen(s.sourceId)}
+                onClick={() => {
+                  setChosen(s.sourceId);
+                  setRunId("");
+                }}
               >
                 <span className="quality-source-head">
                   <b>{s.sourceLabel || s.sourceId}</b>
@@ -150,16 +132,33 @@ export function QualityPanel({ runs, interval }: Pick<Desk, "runs" | "interval">
             );
           })}
         </div>
-        <Timeline readings={selected} key={selected[0].source.sourceId} />
+        <Timeline
+          readings={selected}
+          chosen={runId}
+          setChosen={setRunId}
+          heading={heading}
+          back={incidents.length ? backToIncidents : undefined}
+        />
       </div>
     </div>
   );
 }
 
-function Timeline({ readings }: { readings: Reading[] }) {
+function Timeline({
+  readings,
+  chosen,
+  setChosen,
+  heading,
+  back,
+}: {
+  readings: Reading[];
+  chosen: string;
+  setChosen: (runId: string) => void;
+  heading: Ref<HTMLHeadingElement>;
+  back?: () => void;
+}) {
   // Keep a selected historical run pinned on refresh. Without a selection
   // the detail follows the newest reading of the chosen source.
-  const [chosen, setChosen] = useState("");
   const index = Math.max(
     0,
     readings.findIndex((r) => r.id === chosen),
@@ -177,7 +176,16 @@ function Timeline({ readings }: { readings: Reading[] }) {
   }
   return (
     <div className="quality-detail">
-      <h3>{source.sourceLabel || source.sourceId}</h3>
+      <div className="line quality-heading">
+        <h3 className="grow" ref={heading} tabIndex={-1}>
+          {source.sourceLabel || source.sourceId}
+        </h3>
+        {back && (
+          <button type="button" onClick={back}>
+            Back to incidents
+          </button>
+        )}
+      </div>
       <div className="quality-tools">
         <select
           aria-label="Inspect a source run"
@@ -255,7 +263,7 @@ function Timeline({ readings }: { readings: Reading[] }) {
         <p className="quality-advice">
           The source could not be read. Check service availability and access permissions.
         </p>
-      ) : source.quality?.checks.length ? (
+      ) : source.quality?.checks?.length ? (
         <QualityChecks report={source.quality} />
       ) : (
         <p className="quality-advice">No individual checks were recorded for this run.</p>

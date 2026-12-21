@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## Unreleased
+
+- Inspect individual records against the last accepted run and preview the impact of a corrected export on later decisions in Quality Gates.
+- Edit a temporary copy in Source Lab, preview duplicate exclusions, undo changes and save the result as CSV or JSON.
+- Replay exported gate settings against ordered snapshots with the offline `gates` command.
+- Review open and recovered incidents in Operations and download a summary that omits source IDs and row contents.
+
 ## [0.6.0] - 2026-08-19
 
 ### Added

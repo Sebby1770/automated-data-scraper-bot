@@ -68,24 +68,24 @@ async function qualityHistory() {
   const now = Date.now();
   return Array.from({ length: count }, (_, i) => {
     const started = new Date(now - i * 300000).toISOString();
-    const products = (i === 1 ? [-4] : [4, 12, 18, 22]).map((price, j) => ({ id: String(j), data: { price } }));
+    const products = ([1, 5, 7, 9].includes(i) ? [-4] : [4, 12, 18, 22]).map((price, j) => ({ id: String(j), data: { price } }));
     const quality = assessQuality(products, priceRule, i === count - 1 ? undefined : 4);
     const held = quality.status === "hold";
     const health = [{
       sourceId: "retail-demo-books", sourceLabel: "Retail demo watch", itemCount: products.length,
       status: held ? "degraded" : "healthy", lastFetchAt: started, quality,
-      lastGoodAt: held ? new Date(now - 600000).toISOString() : started
+      lastGoodAt: held ? new Date(now - (i + 1) * 300000).toISOString() : started
     }];
-    if (i === 0) health.push({
+    if (i <= 2) health.push({
       sourceId: "tsla-stock", sourceLabel: "TSLA quote", itemCount: 0,
-      status: "failed", lastFetchAt: started, error: "Source needs attention"
+      lastFetchAt: started, ...(i === 1 ? {} : { status: "failed", error: "Source needs attention" })
     });
     if (i === 2) health.push({
       sourceId: "older", sourceLabel: "Earlier source", itemCount: 3,
       status: "healthy", lastFetchAt: started, lastGoodAt: started
     });
     return { id: "quality-" + i, started, finished: started, items: held ? 0 : products.length,
-      alerts: 0, errors: Number(held || !i), health };
+      alerts: 0, errors: health.filter(s => s.status === "failed" || s.status === "degraded").length, health };
   });
 }
 
@@ -246,6 +246,42 @@ async function exercise(page, origin) {
   await click("Refresh");
   await wait("No accepted run recorded");
   assert.match(await page.locator(".quality-detail").innerText(), /could not be read/);
+  const incidents = page.getByRole("region", { name: "Incident history" });
+  const rows = incidents.locator("li");
+  assert.equal(await rows.count(), 4);
+  assert.match(await rows.first().innerText(), /2 failed runs · 1 missing or unknown/);
+  assert.match(await rows.first().innerText(), /10m/);
+  assert.match(await rows.nth(1).innerText(), /1 held run · 1 row held/);
+  await click("Next page");
+  await wait("Showing 5–5 of 5");
+  await click("Open 1");
+  assert.equal(await rows.count(), 1);
+  const reportDownload = page.waitForEvent("download");
+  await click("Download all incidents");
+  const incidentJson = fs.readFileSync(await (await reportDownload).path(), "utf8");
+  assert.doesNotMatch(incidentJson, /TSLA|retail-demo|quality-|price|Source needs attention/i);
+  const { runsReviewed, incidents: episodes } = JSON.parse(incidentJson);
+  assert.equal(runsReviewed, 13);
+  assert.equal(episodes.length, 5);
+  assert.equal(episodes[0].missingOrUnknown, 1);
+  assert.equal(episodes[1].heldRows, 1);
+  const inspectRun = page.getByLabel("Inspect a source run");
+  await incidents.getByRole("button", { name: /^First issue / }).press("Enter");
+  await page.locator(".quality-detail h3:focus").waitFor();
+  assert.equal(await inspectRun.inputValue(), "quality-2");
+  await click("Back to incidents");
+  await incidents.locator("button:focus").filter({ hasText: "First issue" }).waitFor();
+  await incidents.getByRole("button", { name: /^Latest issue / }).click();
+  assert.equal(await inspectRun.inputValue(), "quality-0");
+  await click("Recovered 4");
+  assert.equal(await rows.count(), 4);
+  await rows.first().getByRole("button", { name: /^Inspect issue / }).click();
+  await wait("Numeric range · price");
+  assert.equal(await inspectRun.inputValue(), "quality-1");
+  await rows.first().getByRole("button", { name: /^Recovery / }).click();
+  await page.locator(".quality-reading").filter({ hasText: "Recovered" }).waitFor();
+  assert.equal(await inspectRun.inputValue(), "quality-0");
+  await click("All 5");
   const chooseSource = text => page.locator(".quality-sources button").filter({ hasText: text }).click();
   await chooseSource("Retail demo watch");
   await page.locator(".quality-reading").filter({ hasText: "Recovered" }).waitFor();
@@ -255,7 +291,7 @@ async function exercise(page, origin) {
   await wait("3 fewer");
   assert.equal(await page.locator(".quality-checks .hold").count(), 2);
   await wait("Last accepted count · 4");
-  await audit(page, "source quality history");
+  await audit(page, "source quality and incident history");
   await page.locator(".quality-chart button").last().press("Enter");
   await page.locator(".quality-reading").filter({ hasText: "Recovered" }).waitFor();
   await page.getByLabel("Inspect a source run").selectOption("quality-12");

@@ -79,8 +79,12 @@
 .quality-detail {
   min-width: 0;
 }
+.quality-heading {
+  margin-bottom: 12px;
+}
 .quality-detail h3 {
-  margin: 0 0 12px;
+  margin: 0;
+  min-width: min(170px, 100%);
   line-height: 1.25;
   font-size: 1.22rem;
   letter-spacing: -0.025em;
@@ -88,6 +92,7 @@
 .quality-tools select {
   flex: 1 1 215px;
 }
+.desk .quality-heading button,
 .desk .quality-tools button {
   padding-inline: 10px;
   font-size: 13px;
@@ -222,5 +227,133 @@
   .quality-checks li {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
+  }
+}
+
+.incidents {
+  margin: 20px 0 26px;
+  padding: 16px 18px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.incidents h3 {
+  font-size: 18px;
+  margin: 0;
+  letter-spacing: -0.02em;
+  min-width: min(100%, 170px);
+}
+
+.incidents p {
+  font-size: 13px;
+  margin: 8px 0 12px;
+}
+
+.incident-filters,
+.incident-links {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.desk .incidents button {
+  font-size: 13px;
+  padding: 8px 12px;
+  gap: 6px;
+}
+
+.desk .incident-filters [aria-pressed="true"] {
+  border-color: var(--brand);
+  color: var(--ok-text);
+  background: var(--ok-bg);
+  box-shadow: inset 0 0 0 1px var(--brand);
+}
+
+.incident-filters span {
+  font-variant-numeric: tabular-nums;
+}
+
+.incident-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.incident-list li {
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.incident-info {
+  display: grid;
+  flex: 1 1 285px;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.incident-info b {
+  font-size: 15px;
+}
+
+.desk .incident-links button {
+  flex-direction: column;
+  align-items: start;
+  gap: 3px;
+}
+
+.incident-links button > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--brand);
+}
+
+.incident-footer {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.incident-export {
+  margin-left: auto;
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+}
+
+.incidents h3:focus,
+.quality-detail h3:focus {
+  outline: 2px solid var(--brand);
+  outline-offset: 4px;
+}
+
+@media (max-width: 650px) {
+  .incidents {
+    padding: 14px;
+  }
+  .incident-links,
+  .incident-filters {
+    width: 100%;
+  }
+
+  .desk .incident-links button {
+    flex: 1 1 128px;
+    text-align: left;
+    padding-inline: 8px;
+  }
+  .incident-footer > [role="status"] {
+    width: 100%;
+  }
+  .desk .incident-filters button {
+    flex: 1 1 auto;
+    padding-inline: 7px;
+  }
+  .incident-export {
+    margin-left: 0;
+    justify-items: start;
   }
 }

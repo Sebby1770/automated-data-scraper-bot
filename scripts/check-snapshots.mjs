@@ -1,8 +1,7 @@
-import { Buffer } from "node:buffer";
-import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";
 import process from "node:process";
-import { parseArgs, stripVTControlCharacters, TextDecoder } from "node:util";
-import { compareSnapshots, diffCsv, MAX_SNAPSHOT_BYTES, parseSnapshot } from "../docs/snapshot-model.js";
+import { parseArgs } from "node:util";
+import { compareSnapshots, diffCsv } from "../docs/snapshot-model.js";
+import { readSnapshot, singleLine } from "./local-input.mjs";
 
 const help = `Compare two local CSV or JSON exports by a shared identifier.
 
@@ -14,37 +13,6 @@ The default report lists counts and reasons. Use --json for a summary without
 record values or --csv for the full comparison, including both sets of values.
 Exit codes are 0 for pass, 1 for hold and 2 for invalid input.
 `;
-
-function readSnapshot(path, label) {
-  let fd;
-  try {
-    fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
-    const file = fstatSync(fd);
-    if (!file.isFile()) throw new Error("Choose a regular file.");
-    if (file.size > MAX_SNAPSHOT_BYTES) throw new Error("Choose a file of 512 KiB or less.");
-    // Limit the read itself, even if another process appends to this export.
-    const bytes = Buffer.alloc(file.size);
-    let offset = 0;
-    while (offset < bytes.length) {
-      const count = readSync(fd, bytes, offset, bytes.length - offset, null);
-      if (!count) break;
-      offset += count;
-    }
-    const end = fstatSync(fd);
-    if (offset !== file.size || end.size !== file.size || end.mtimeMs !== file.mtimeMs)
-      throw new Error("The file changed while being read. Retry after the export finishes.");
-    return parseSnapshot(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-  } catch (error) {
-    throw new Error(label + " snapshot · " + error.message, { cause: error });
-  } finally {
-    if (fd !== undefined) closeSync(fd);
-  }
-}
-
-// Keep column names and paths from adding fake status lines to terminal logs.
-function singleLine(text) {
-  return stripVTControlCharacters(text).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ");
-}
 
 function run() {
   const { values, positionals } = parseArgs({
