@@ -310,6 +310,102 @@ async function exerciseLab(page) {
   return replayFile;
 }
 
+async function exerciseSuppliers(page) {
+  const click = selector => page.locator(selector).click();
+  const text = selector => page.locator(selector).textContent();
+  const file = (name, contents) => ({name, mimeType: "text/plain", buffer: Buffer.from(contents)});
+  const download = async selector => {
+    const pending = page.waitForEvent("download");
+    await click(selector);
+    return readFileSync(await (await pending).path(), "utf8");
+  };
+  await click("#open-suppliers");
+  await page.locator("#scenario").waitFor();
+  assert.equal(await text("#total-saving"), "A$1,114.00");
+  assert.equal(await text('#filters [data-view="held"] b'), "3");
+  assert.match(await text("#quote-list"), /Variant differs/);
+  await audit(page, "supplier cost comparison");
+  await page.locator("#ccy").selectOption("GBP");
+  assert.equal(await text("#total-saving"), "£60.00");
+  await page.locator("#ccy").selectOption("AUD");
+  await click("#pin");
+  await page.locator("#probe").press("ArrowRight");
+  assert.equal(await page.locator("#units").inputValue(),"11");
+  await page.locator("#age").fill("0");
+  assert.equal(await text("#total-saving"), "—");
+  await click('[data-view="changed"]');
+  assert.equal(await text('[data-view="changed"] b'), "11");
+  const comparison = JSON.parse(await download("#export-report"));
+  assert.equal(comparison.newHolds, 11);
+  assert.equal(comparison.pinned.held, 3);
+  await click("#restore");
+  await click("#unpin");
+  await page.locator("#units").fill("0");
+  assert.equal(await page.locator("#export-review").isDisabled(),true);
+  await click("#reset-rules");
+  await click('[data-view="held"]');
+  assert.equal(await page.locator("#shortlist").isVisible(),false);
+  await click('[data-view="switch"]');
+  await click("#forward-page");
+  assert.match(await text("#product"),/Field Notes/);
+  await click("#back-page");
+  await click("#shortlist");
+  assert.match(await text("#pick-totals"),/A\$455\.00/);
+  await click("#open-order");
+  assert.equal(await page.locator("#order-download").isDisabled(), true);
+  await page.locator("#order-source").fill("Test run");
+  await page.locator("#order-number").fill("SAMPLE-51");
+  await audit(page, "shortlisted order draft");
+  const draft = parse(await download("#order-download"),{columns:true});
+  assert.equal(draft.length,1);
+  assert.equal(draft[0].Line,"TR-1001");
+  assert.equal(draft[0].InvoiceTotal,"");
+  assert.equal(draft[0].OfferPack,"2");
+  await click("#order-close");
+  await click("#increase");
+  assert.equal(await page.locator("#open-order").isDisabled(),true);
+  const requests=[];
+  const observe=request=>requests.push(request.resourceType());
+  page.on("request",observe);
+  await click("#load-supply");
+  const raw = readFileSync(join(__dirname,"../docs/assets/supplier-offers.csv"),"utf8")
+    .replace(/^SKU,/,"Product Code,")
+    .replaceAll("Overland tent","<b data-test-product>Private tent</b>");
+  await page.locator("#supply-file").setInputFiles(file("private-costs.csv",raw));
+  await page.locator("#column-sku").selectOption("Product Code");
+  assert.equal(await page.locator("#supply-preview tbody tr").count(),10);
+  await audit(page, "supplier field mapping");
+  page.off("request",observe);
+  assert.deepEqual(requests,[]);
+  const template = await download("#columns-save");
+  assert.doesNotMatch(template,/private|TR-1001/i);
+  assert.equal(JSON.parse(template).columns.sku,"Product Code");
+  page.on("request",observe);
+  await click("#columns-reset");
+  assert.equal(await page.locator("#supply-apply").isDisabled(),true);
+  await page.locator("#columns-file").setInputFiles(file("mapping.json",template));
+  await click("#supply-apply");
+  await page.locator("#as-of").fill("2026-06-15");
+  await page.locator("#search").fill("Private tent");
+  assert.equal(await page.locator("#queue button").count(),1);
+  assert.equal(await page.locator("[data-test-product]").count(),0);
+  assert.match(await text("#product"),/Private tent/);
+  assert.equal(await text("#total-saving"),"A$1,114.00");
+  await click("#shortlist");
+  page.off("request",observe);
+  assert.deepEqual(requests,[],"Local supplier quotes must never be transmitted");
+  const report = await download("#export-report");
+  assert.doesNotMatch(report,/private|TR-1001|coastal trade/i);
+  assert.equal(JSON.parse(report).input,"local");
+  const review = parse(await download("#export-review"),{columns:true});
+  assert.equal(review.length,39);
+  assert.equal(review.filter(line=>line.Shortlisted==="Yes").length,1);
+  await click("#clear-supply");
+  assert.doesNotMatch(await text("body"), /Private tent|private-costs/);
+  assert.equal(await page.locator("#search").inputValue(),"");
+  assert.equal(await page.locator("#open-order").isEnabled(),false);
+}
+
 async function exercise(page, root) {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -326,6 +422,8 @@ async function exercise(page, root) {
   await page.goto(root.href);
   await page.locator(".replay-link").waitFor();
   await audit(page, "watch desk");
+  await exerciseSuppliers(page);
+  await page.goto(root.href);
   const corrected = await exerciseLab(page);
   await page.goto(root.href);
   await exerciseGates(page,corrected);

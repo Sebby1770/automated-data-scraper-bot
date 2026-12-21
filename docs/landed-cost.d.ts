@@ -34,6 +34,11 @@ export interface Outcome {
 }
 
 export type OutcomeResult = Outcome;
+/** Price a complete order for one quote. Availability is checked separately. */
+export function quoteCost(
+  terms: Pick<Quote, "unit" | "freight" | "currency"> & { pack?: number | null },
+  quantity: number,
+): { packs: number | null; total: number | null; issues: string[] };
 export function calculateOutcome(input: OutcomeInput): Outcome;
 export function parseMoney(value: string): number | null;
 export function formatMoney(minor: number | null, currency: string): string;

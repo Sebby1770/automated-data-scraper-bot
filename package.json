@@ -23,6 +23,7 @@
     "replay": "tsx src/replay-cli.ts",
     "snapshots": "node scripts/check-snapshots.mjs",
     "gates": "node scripts/check-gates.mjs",
+    "suppliers": "node scripts/check-supply.mjs",
     "pilot": "tsx src/pilot.ts",
     "workspace": "tsx src/maintenance.ts",
     "smoke:browser": "node scripts/browser-smoke.cjs",

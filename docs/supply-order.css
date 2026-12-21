@@ -1,0 +1,148 @@
+#order-dialog {
+  color: var(--ink);
+  background: var(--card);
+  width: min(680px, 94%);
+  max-height: 92dvh;
+  padding: clamp(16px, 2.3vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+#order-dialog::backdrop {
+  background: #0b1811bd;
+}
+#order-dialog .order-heading,
+#order-lines li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+#order-title {
+  font-size: clamp(32px, 4vw, 48px);
+}
+#order-close {
+  background: none;
+  padding: 8px 0;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-size: 0.91rem;
+  font-weight: 690;
+  color: var(--ink);
+}
+#order-dialog p {
+  margin: 12px 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+#order-dialog label {
+  display: block;
+  font-size: 0.91rem;
+  font-weight: 690;
+  min-width: 0;
+}
+#order-dialog :is(select, input) {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 5px;
+  background: white;
+  color: var(--ink);
+  padding: 7px 9px;
+  font-weight: 500;
+  font-size: 1rem;
+  border-radius: 6px;
+  border: 1px solid #849581;
+}
+#order-dialog .order-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  background: var(--ink);
+  color: #dce7d9;
+  font-size: 0.85rem;
+  border-radius: 9px;
+  margin-block: 16px;
+  padding: 14px 18px;
+}
+#order-dialog .order-totals strong {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+  font-size: clamp(1.18rem, 2vw, 1.43rem);
+  color: white;
+}
+#order-dialog #order-saving {
+  color: var(--lime);
+}
+#order-count {
+  font-size: 1.05rem;
+}
+#order-lines {
+  list-style: none;
+  padding: 0;
+  margin: 7px 0 15px;
+  max-height: clamp(120px, 18vh, 220px);
+  overflow: auto;
+}
+#order-lines li {
+  font-size: 0.92rem;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0;
+}
+#order-lines span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+#order-lines li div:last-child {
+  text-align: right;
+  min-width: 29%;
+  font-variant-numeric: tabular-nums;
+}
+#order-dialog .order-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+#order-dialog #order-status {
+  color: #305425;
+  font-weight: 630;
+}
+#order-dialog #order-status.order-problem {
+  color: #933600;
+}
+#order-download {
+  background: var(--ink);
+  color: var(--lime);
+}
+#order-download:enabled:hover {
+  background: #37553a;
+}
+@media (max-width: 530px) {
+  #order-dialog .order-fields,
+  #order-dialog .order-totals {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #order-dialog .order-totals {
+    padding: 12px;
+    gap: 5px;
+  }
+  #order-dialog .order-totals div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  #order-dialog .order-totals strong {
+    text-align: right;
+    font-size: 1rem;
+  }
+}
+@media print {
+  #order-dialog {
+    display: none;
+  }
+}

@@ -6,7 +6,7 @@
 
 [Compare two saved scrapes in Source Lab](https://sebby1770.github.io/automated-data-scraper-bot/lab.html) · [Run an offline quality check](#source-lab)
 
-[Compare supplier quotes](https://sebby1770.github.io/automated-data-scraper-bot/quotes.html) · [Track purchase outcomes](#purchase-outcomes)
+[Rank supplier exports](https://sebby1770.github.io/automated-data-scraper-bot/suppliers.html) · [Supplier desk guide](#supplier-desk) · [Compare two quotes](https://sebby1770.github.io/automated-data-scraper-bot/quotes.html) · [Track purchase outcomes](#purchase-outcomes)
 
 [Open the buying demo](https://sebby1770.github.io/automated-data-scraper-bot/replay.html) · [Executive plan](strategy/Executive-plan.pdf) · [Pilot guide](strategy/PILOT.md) · [Recovery guide](strategy/RECOVERY.md)
 
@@ -150,6 +150,47 @@ npm run pilot
 ```
 
 Replay uses the production rule evaluator and a fixed clock. The benchmark measures in-memory rule evaluation at three batch sizes. The pilot report requires separate operating evidence before it can recommend sponsor review.
+
+## Supplier desk
+
+Open the [Supplier desk](https://sebby1770.github.io/automated-data-scraper-bot/suppliers.html) to rank saved offers. The [sample file](docs/assets/supplier-offers.csv) contains 39 synthetic quotes across 14 products. On 15 June 2026 with ten units per product and a 14-day age limit, seven switches would lower cost, four products would stay with the current supplier and three would need review. These are estimates.
+
+| Currency | Products compared | Current cost | Best eligible cost | Potential saving |
+| --- | ---: | ---: | ---: | ---: |
+| AUD | 9 | A$10,212 | A$9,098 | A$1,114 |
+| GBP | 2 | £540 | £480 | £60 |
+
+Choose **Pin scenario** and increase quantity to 11. For the Overland tent, Coastal Trade now needs six two-unit packs. Alpine Direct can supply exactly 11 and becomes cheaper. **Changed** finds products where the decision or chosen alternative changes. The pinned savings comparison counts only products eligible on both sides. Select a product to inspect the arithmetic, source rows and reasons for excluding any quotes.
+
+### Load quotes
+
+Choose **Load quotes** to read one local UTF-8 CSV or flat JSON array. Use the [Source Lab file limits](#comparison-rules). Map the columns, inspect up to ten rows, then save the version 1 mapping to reuse on another file. A mapping contains column names. Keep it private if those names are sensitive. The next file must contain each mapped header exactly.
+
+| Columns | Meaning |
+| --- | --- |
+| SKU, Title, Variant | Stable product ID, optional display title and required edition or variant. Trimmed SKU and variant are case-sensitive. Use strings for IDs with leading zeroes. |
+| Supplier, Role | One row per supplier and SKU, with exactly one `current` row and alternatives marked `offer`. Supplier names differing only in case count as duplicates. |
+| Currency, Pack, Price, Freight | AUD, EUR, GBP or USD. Enter units per pack, price per pack and freight for the entire product line. Use decimal amounts without symbols, on the same tax basis. Enter zero only for a known zero cost. |
+| Stock, Observed, Expires | Stock in units. Use `YYYY-MM-DD` UTC dates. Both the age limit and expiry day are inclusive. |
+
+The quantity applies to every SKU. The desk rounds up to whole packs and checks stock for all units supplied. Allocate any shared freight before import. Future, expired and stale quotes are excluded. An invalid baseline, ambiguous product or lack of a comparable alternative puts that product on hold. Other valid alternatives can still compete if one offer fails. Ties retain the current supplier. Equal alternative costs follow file order.
+
+### Export a decision
+
+- **Review CSV** includes every quote and the reason for each exclusion, even when the list is filtered. Savings appear once per recommended product. Spreadsheet-sensitive text receives a protective apostrophe.
+- **Summary JSON** contains settings, counts and currency totals in integer minor units. A pin adds the previous summary and the common-product comparison. Product and supplier names stay out of this report.
+- **Shortlist** marks a switch for review. Changing the buying rules clears the shortlist. **Prepare order** groups picks by supplier and currency. Enter a source and a distinct order number for each group. Downloads use revision 1 and the SKU as the line key, with blank case and invoice details. Large groups split at 500 lines or 96 KiB. Use the same source and order number for all parts of one group.
+
+Preview these files in **Outcomes → Import CSV** in the [private workspace](#purchase-outcomes). Use the sample workspace for synthetic data. Confirm order details before committing an estimate. No supplier is contacted. Local files, shortlist and pins stay in the tab until you clear or leave it. Save any downloads you need first.
+
+### Compare from the command line
+
+```bash
+npm run --silent suppliers -- --as-of 2026-06-15 --quantity 10 --max-age 14 \
+  --json docs/assets/supplier-offers.csv
+```
+
+Run from the project root with dependencies installed. Add `--mapping columns.json` for a saved map. The default review date is today in UTC. Quantity is 1–10,000 and maximum age is 0–365 days. Omit `--json` for a text summary. The command exits with 0 for clear, 1 for any held product or excluded quote, and 2 for an input error. The example deliberately exits with 1.
 
 ## Purchase outcomes
 

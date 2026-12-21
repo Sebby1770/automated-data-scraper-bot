@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+- Rank saved supplier quotes by delivered cost in the browser and with the offline `suppliers` command. Reuse column mappings, inspect exclusions and compare scenarios by currency.
+- Shortlist eligible switches and download estimated purchase lines for preview in the private Outcomes ledger.
 - Inspect individual records against the last accepted run and preview the impact of a corrected export on later decisions in Quality Gates.
 - Edit a temporary copy in Source Lab, preview duplicate exclusions, undo changes and save the result as CSV or JSON.
 - Replay exported gate settings against ordered snapshots with the offline `gates` command.

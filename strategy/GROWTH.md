@@ -6,6 +6,10 @@
 
 This proposal builds on [release e149ca1](https://github.com/Sebby1770/automated-data-scraper-bot/commit/e149ca18d11e22c35ed6c5ed639b8795c1599eb3) and the [original executive plan](Executive-plan.pdf). It assumes two engineers, a part-time designer, a buyer and a finance reviewer. The dates are planning estimates. The customer targets below still need validation. With one engineer, keep the order of work and extend the timeline.
 
+## Supplier comparison milestone
+
+The [Supplier desk](https://sebby1770.github.io/automated-data-scraper-bot/suppliers.html) now supports column mapping, exact SKU and variant checks, stock and date checks, plus a shortlist that feeds the existing order importer. The [walkthrough](../README.md#supplier-desk) uses synthetic data. Next, run a consented supplier export through the mapping with a buyer. Have a finance reviewer reconcile a shortlist against the actual order, including shared freight and any fees. Record unexpected exclusions and incorrect matches before expanding the pilot.
+
 ## Implementation update · 14 December 2026
 
 The [quote comparison](https://sebby1770.github.io/automated-data-scraper-bot/quotes.html) now covers all 100 sample offers. The [private desk](../README.md#purchase-outcomes) records order lines, compares quotes with invoices and reports weekly corrections and cancellations by currency. The next step is to reconcile a consented order file with a buyer and finance reviewer. The synthetic examples establish how the calculation works. Commercial impact still needs pilot evidence.

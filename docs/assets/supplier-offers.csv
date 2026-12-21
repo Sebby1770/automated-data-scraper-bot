@@ -1,0 +1,40 @@
+SKU,Title,Variant,Supplier,Currency,Pack,Price,Freight,Stock,Observed,Expires,Role
+TR-1001,Overland tent,2P,Cedar Supply,AUD,1,349,0,90,2026-06-10,2026-07-01,current
+TR-1001,Overland tent,2P,Coastal Trade,AUD,2,598,45,26,2026-06-12,2026-06-28,offer
+TR-1001,Overland tent,2P,Alpine Direct,AUD,1,315,30,55,2026-06-08,2026-06-30,offer
+TR-1001,Overland tent,1P,Trailworks,AUD,1,220,0,80,2026-06-13,2026-06-30,offer
+TR-1002,Alpine down quilt,Regular,Cedar Supply,AUD,1,249,15,46,2026-06-14,2026-06-30,current
+TR-1002,Alpine down quilt,Regular,Coastal Trade,AUD,4,810,22,32,2026-06-14,2026-06-30,offer
+TR-1002,Alpine down quilt,Regular,Alpine Direct,AUD,1,226,32,19,2026-06-11,2026-06-23,offer
+TR-1003,Camp lantern,400 lm,Cedar Supply,AUD,1,42,0,120,2026-06-10,2026-06-30,current
+TR-1003,Camp lantern,400 lm,Coastal Trade,AUD,5,145,12,125,2026-06-11,2026-06-25,offer
+TR-1003,Camp lantern,400 lm,Trailworks,AUD,1,30,5,2,2026-06-11,2026-06-25,offer
+TR-1004,Merino hike socks,L,Cedar Supply,AUD,2,44,0,300,2026-06-10,2026-06-28,current
+TR-1004,Merino hike socks,L,Alpine Direct,AUD,3,59,4,200,2026-06-12,2026-06-30,offer
+TR-1004,Merino hike socks,L,Coastal Trade,AUD,2,42,16,40,2026-06-10,2026-06-30,offer
+TR-1005,Trail poles,Pair,Cedar Supply,AUD,1,119.95,0,75,2026-06-13,2026-06-30,current
+TR-1005,Trail poles,Pair,Trailworks,AUD,1,89,8,75,2026-05-21,2026-06-30,offer
+TR-1005,Trail poles,Pair,Alpine Direct,AUD,1,94.95,0,120,2026-06-01,2026-06-11,offer
+TR-1006,Insulated bottle,750 ml,Cedar Supply,AUD,1,46.50,10,74,2026-06-07,2026-06-28,current
+TR-1006,Insulated bottle,750 ml,Coastal Trade,AUD,6,182.50,12,130,2026-06-13,2026-06-28,offer
+TR-1006,Insulated bottle,750 ml,Alpine Direct,AUD,1,39.50,8,45,2026-06-10,2026-06-30,offer
+TR-1007,Coastal sun hat,M,Cedar Supply,AUD,1,49,0,50,2026-06-12,2026-06-24,current
+TR-1007,Coastal sun hat,M,Trailworks,AUD,1,47,20,120,2026-06-12,2026-06-30,offer
+TR-1008,Summit daypack,18 L,Cedar Supply,AUD,1,120,12,53,2026-06-11,2026-06-24,current
+TR-1008,Summit daypack,18 L,Trailworks,USD,1,85,0,15,2026-06-10,2026-06-24,offer
+TR-1008,Summit daypack,18 L,Coastal Trade,AUD,1,98,,75,2026-06-10,2026-06-24,offer
+TR-1009,Creek water filter,Single,Cedar Supply,AUD,1,70,0,65,2026-06-12,2026-06-22,current
+TR-1009,Creek water filter,Single,Trailworks,AUD,2,112,15,58,2026-06-11,2026-06-28,offer
+TR-1009,Creek water filter,Single,Alpine Direct,AUD,3,165,10,33,2026-06-09,2026-06-28,offer
+TR-1010,Signal headlamp,Black,Cedar Supply,AUD,1,65,6,53,2026-06-12,2026-06-24,current
+TR-1010,Signal headlamp,Black,Alpine Direct,AUD,1,54,11,18,2026-06-12,2026-06-24,offer
+TR-1010,Signal headlamp,Black,Coastal Trade,AUD,4,190,18,80,2026-06-12,2026-06-24,offer
+TR-1011,Sleeping mat,Regular,Cedar Supply,AUD,1,125,6,70,2026-06-13,2026-06-26,current
+TR-1011,Sleeping mat,Regular,Coastal Trade,AUD,5,530,35,9,2026-06-10,2026-06-24,offer
+TR-1011,Sleeping mat,Regular,Trailworks,AUD,3,320,20,50,2026-06-10,2026-06-24,offer
+BK-2001,Field Notes,Paperback,Beacon Books,GBP,1,32,0,100,2026-06-10,2026-06-30,current
+BK-2001,Field Notes,Paperback,Rowan Press,GBP,1,24.50,15,75,2026-06-11,2026-06-30,offer
+BK-2002,Wild coast guide,2026 edition,Beacon Books,GBP,1,18,5,80,2026-06-13,2026-06-30,current
+BK-2002,Wild coast guide,2025 edition,Rowan Press,GBP,1,9,0,120,2026-06-13,2026-06-30,offer
+BK-2003,Trail maps,West,Beacon Books,GBP,1,22,0,90,2026-06-10,2026-06-30,current
+BK-2003,Trail maps,West,Rowan Press,GBP,5,100,24,60,2026-06-13,2026-06-30,offer

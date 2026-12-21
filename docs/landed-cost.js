@@ -37,8 +37,11 @@ function priceQuote(quote, quantity, label, issues) {
     issues.add(label + " quote is missing.");
     return { packs: null, total: null };
   }
-  const { unit, freight, pack = 1 } = quote;
   if (quote.available !== true) issues.add(label + " availability must be confirmed.");
+  return priceTerms(quote, quantity, label, issues);
+}
+
+function priceTerms({ unit, freight, pack = 1 }, quantity, label, issues) {
   if (!positiveCount(pack)) issues.add(label + " pack size must be a positive whole number.");
   if (!validCost(unit)) issues.add(label + " pack price is missing or invalid.");
   if (!validCost(freight)) issues.add(label + " freight is missing or invalid.");
@@ -54,6 +57,17 @@ function priceQuote(quote, quantity, label, issues) {
     return { packs, total: null };
   }
   return { packs, total };
+}
+
+// Price one line independently so a supplier comparison can check the stock
+// required for the rounded pack count before choosing between alternatives.
+export function quoteCost(terms, quantity) {
+  const issues = new Set();
+  if (!positiveCount(quantity)) issues.add("Quantity must be a positive whole number.");
+  const currency = text(terms?.currency).toUpperCase();
+  if (!currencies.has(currency)) issues.add("Use AUD, EUR, GBP or USD.");
+  const cost = priceTerms(terms ?? {}, quantity, "Quote", issues);
+  return { ...cost, issues: [...issues] };
 }
 
 export function calculateOutcome(input) {
