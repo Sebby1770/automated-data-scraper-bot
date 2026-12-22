@@ -400,6 +400,18 @@ async function exerciseSuppliers(page) {
   const review = parse(await download("#export-review"),{columns:true});
   assert.equal(review.length,39);
   assert.equal(review.filter(line=>line.Shortlisted==="Yes").length,1);
+  await click("#plan-basket");
+  const planner = page.frameLocator("#basket-window iframe");
+  await planner.locator("#board").waitFor();
+  assert.match(await planner.locator("#line-caption").textContent(), /^1 requested/);
+  assert.match(await planner.locator("#products").textContent(), /Private tent/);
+  assert.equal(await planner.locator("[data-test-product]").count(), 0);
+  assert.equal(await planner.locator("#proposed").textContent(), "A$3,035.00");
+  await planner.locator("#item-0").fill("5");
+  await planner.locator("#item-0").press("Enter");
+  await click("#close-basket");
+  await page.locator("#basket-window iframe").waitFor({state:"detached"});
+  assert.equal(await page.locator("#units").inputValue(),"10");
   await click("#clear-supply");
   assert.doesNotMatch(await text("body"), /Private tent|private-costs/);
   assert.equal(await page.locator("#search").inputValue(),"");
@@ -422,6 +434,8 @@ async function exercise(page, root) {
   await page.goto(root.href);
   await page.locator(".replay-link").waitFor();
   await audit(page, "watch desk");
+  await require("./basket-smoke.cjs")(page, audit);
+  await page.goto(root.href);
   await exerciseSuppliers(page);
   await page.goto(root.href);
   const corrected = await exerciseLab(page);

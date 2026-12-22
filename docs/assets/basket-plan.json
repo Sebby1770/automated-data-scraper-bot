@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "settings": {
+    "asOf": "2026-06-15",
+    "currency": "AUD",
+    "quantity": 10,
+    "maxAge": 14,
+    "limit": 3,
+    "quantities": [
+      {
+        "sku": "TR-1001",
+        "quantity": 6
+      },
+      {
+        "sku": "TR-1002",
+        "quantity": 6
+      },
+      {
+        "sku": "TR-1003",
+        "quantity": 15
+      },
+      {
+        "sku": "TR-1004",
+        "quantity": 6
+      },
+      {
+        "sku": "TR-1005",
+        "quantity": 0
+      },
+      {
+        "sku": "TR-1006",
+        "quantity": 9
+      },
+      {
+        "sku": "TR-1007",
+        "quantity": 3
+      },
+      {
+        "sku": "TR-1008",
+        "quantity": 0
+      },
+      {
+        "sku": "TR-1009",
+        "quantity": 10
+      },
+      {
+        "sku": "TR-1010",
+        "quantity": 9
+      },
+      {
+        "sku": "TR-1011",
+        "quantity": 0
+      }
+    ],
+    "fees": [
+      {
+        "supplier": "Cedar Supply",
+        "amount": 2500
+      },
+      {
+        "supplier": "Coastal Trade",
+        "amount": 3900
+      },
+      {
+        "supplier": "Alpine Direct",
+        "amount": 4500
+      },
+      {
+        "supplier": "Trailworks",
+        "amount": 3100
+      }
+    ]
+  }
+}

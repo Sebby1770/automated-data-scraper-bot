@@ -2,7 +2,7 @@ import { parseMoney, quoteCost } from "./landed-cost.js?v=supply";
 import { MAX_SNAPSHOT_ROWS } from "./snapshot-model.js";
 
 // Even the largest supported catalogue must sum to an exact number of cents.
-const maxTotal = Math.floor(Number.MAX_SAFE_INTEGER / MAX_SNAPSHOT_ROWS);
+export const MAX_QUOTE_TOTAL = Math.floor(Number.MAX_SAFE_INTEGER / MAX_SNAPSHOT_ROWS);
 const clean = (v) => (typeof v === "string" ? v.trim() : "");
 
 function whole(text) {
@@ -29,7 +29,7 @@ function checkDates(line, today, maxAge) {
   else if (seen !== null && expiry < seen) line.issues.push("Expiry precedes observation.");
 }
 
-function readLine(input, row, quantity, today, maxAge) {
+function readLine(input, row, quantity, today, maxAge, basket) {
   const line = {
     row,
     sku: clean(input?.sku),
@@ -54,13 +54,24 @@ function readLine(input, row, quantity, today, maxAge) {
   if (line.role !== "current" && line.role !== "offer")
     line.issues.push("Use current or offer for the role.");
   checkDates(line, today, maxAge);
+  // The basket still shows excluded lines but never prices zero units.
+  if (quantity === 0) return line;
+  // Preserve the original freight evidence. An explicit order fee replaces
+  // the freight on each line and is applied once by the basket planner.
+  const fixed = basket?.currency === line.currency ? basket.fees.get(line.supplier) : undefined;
   const cost = quoteCost(
-    { pack: line.pack, unit: line.price, freight: line.freight, currency: line.currency },
+    {
+      pack: line.pack,
+      unit: line.price,
+      freight: fixed === undefined ? line.freight : 0,
+      currency: line.currency,
+    },
     quantity,
   );
   line.issues.push(...cost.issues);
   line.packs = cost.packs;
-  if (cost.total > maxTotal) line.issues.push("Delivered cost is too large to total safely.");
+  if (cost.total > MAX_QUOTE_TOTAL - (fixed ?? 0))
+    line.issues.push("Delivered cost is too large to total safely.");
   else line.total = cost.total;
 
   if (line.stock === null) line.issues.push("Stock must be a nonnegative whole number of units.");
@@ -131,18 +142,25 @@ function rankSku(lines) {
   return result;
 }
 
-export function rankSupply(rows, { asOf, maxAge, quantity } = {}) {
+export function validateSupplyRules({ asOf, maxAge, quantity } = {}) {
   const today = day(asOf);
   if (today === null) throw new Error("Choose a valid review date in YYYY-MM-DD.");
   if (!Number.isInteger(maxAge) || maxAge < 0 || maxAge > 365)
     throw new Error("Use a whole number of days from 0 to 365.");
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10000)
     throw new Error("Use a whole quantity from 1 to 10,000.");
+  return today;
+}
+
+export function rankSupply(rows, rules, basket) {
+  const today = validateSupplyRules(rules);
+  const { quantity, maxAge } = rules;
   if (!Array.isArray(rows) || !rows.length || rows.length > MAX_SNAPSHOT_ROWS)
     throw new Error("Choose a file with 1 to 2,000 data rows.");
   const bySku = new Map();
   for (let i = 0; i < rows.length; i++) {
-    const line = readLine(rows[i], i + 1, quantity, today, maxAge);
+    const count = basket?.quantities.get(clean(rows[i]?.sku)) ?? quantity;
+    const line = readLine(rows[i], i + 1, count, today, maxAge, basket);
     // Each missing identifier is a separate exception, never a product match.
     const key = line.sku || line.row;
     if (!bySku.has(key)) bySku.set(key, []);

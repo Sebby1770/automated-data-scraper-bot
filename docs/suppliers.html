@@ -16,10 +16,10 @@
     <link rel="canonical" href="https://sebby1770.github.io/automated-data-scraper-bot/suppliers.html" />
     <link rel="icon" href="./assets/mark.png" />
     <link rel="stylesheet" href="./site.css?v=gates" />
-    <link rel="stylesheet" href="./suppliers.css" />
+    <link rel="stylesheet" href="./suppliers.css?v=basket" />
     <link rel="stylesheet" href="./supply-import.css" />
     <link rel="stylesheet" href="./supply-order.css" />
-    <script type="module" src="./suppliers.js"></script>
+    <script type="module" src="./suppliers.js?v=basket"></script>
   </head>
   <body>
     <a class="skip" href="#products">Skip to product review</a>
@@ -143,7 +143,10 @@
                 Save this scenario in the tab, then change the rules to see which decisions move.
               </p>
               <button id="pin" class="button pin">Pin scenario <span aria-hidden="true">＋</span></button>
-              <a class="jump" href="#products">Review products ↓</a>
+              <div class="basket-links">
+                <a class="jump" href="#products">Review products ↓</a>
+                <button type="button" id="plan-basket" class="bare">Plan a basket ↗</button>
+              </div>
             </div>
           </div>
           <div id="comparison" hidden>
@@ -296,5 +299,11 @@
     </footer>
     <dialog id="supply-import" aria-labelledby="import-title"></dialog>
     <dialog id="order-dialog" aria-labelledby="order-title"></dialog>
+    <dialog id="basket-window" aria-label="Basket planner">
+      <div class="basket-bar">
+        <button id="close-basket" class="bare">← Back to Supplier Desk</button>
+        <span>Save your plan before closing.</span>
+      </div>
+    </dialog>
   </body>
 </html>

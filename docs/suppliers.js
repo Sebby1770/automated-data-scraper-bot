@@ -149,7 +149,15 @@ function calculate() {
   valid = !!next;
   set("invalid", error ? error + " Showing the last valid comparison." : "");
   for (const id of inputs) el(id).setAttribute("aria-invalid", String(!el(id).checkValidity()));
-  for (const id of ["pin", "open-order", "draft-link", "export-review", "export-report", "shortlist"])
+  for (const id of [
+    "pin",
+    "open-order",
+    "draft-link",
+    "export-review",
+    "export-report",
+    "shortlist",
+    "plan-basket",
+  ])
     el(id).disabled = !valid;
   if (!valid) return;
   if (saved.size && Object.keys(settings).some((k) => view.rules[k] !== settings[k])) saved.clear();
@@ -257,4 +265,28 @@ async function start() {
   }
   el("load-supply").disabled = false;
 }
+const planner = el("basket-window");
+el("plan-basket").addEventListener("click", () => {
+  if (!valid) return;
+  const frame = document.createElement("iframe");
+  const selected = shortlistGroups(view, saved);
+  frame.title = "Basket planner";
+  const currency = el("ccy").value;
+  frame.basketSource = {
+    rows,
+    sample,
+    embedded: true,
+    date: view.rules.asOf,
+    maxAge: view.rules.maxAge,
+    quantity: view.rules.quantity,
+    currency:
+      selected.length && !selected.some((g) => g.currency === currency) ? selected[0].currency : currency,
+    selected: selected.map((g) => g.sku),
+  };
+  frame.src = "./basket.html";
+  planner.append(frame);
+  planner.showModal();
+});
+el("close-basket").addEventListener("click", () => planner.close());
+planner.addEventListener("close", () => planner.querySelector("iframe")?.remove());
 start();

@@ -2,6 +2,8 @@
 
 [Visit the website and try the interactive watch desk](https://sebby1770.github.io/automated-data-scraper-bot/)
 
+[Plan a mixed basket](https://sebby1770.github.io/automated-data-scraper-bot/basket.html) · [Compare supplier limits](#basket-planner) · [Replay a saved basket offline](#offline-basket-replay)
+
 [Investigate held runs in Quality Gates](https://sebby1770.github.io/automated-data-scraper-bot/gates.html) · [Replay offline](#replay-offline) · [Configure live checks](#configure-a-source)
 
 [Compare two saved scrapes in Source Lab](https://sebby1770.github.io/automated-data-scraper-bot/lab.html) · [Run an offline quality check](#source-lab)
@@ -150,6 +152,51 @@ npm run pilot
 ```
 
 Replay uses the production rule evaluator and a fixed clock. The benchmark measures in-memory rule evaluation at three batch sizes. The pilot report requires separate operating evidence before it can recommend sponsor review.
+
+## Basket planner
+
+Use the [Basket planner](https://sebby1770.github.io/automated-data-scraper-bot/basket.html) when products need different quantities or suppliers charge for delivery once per order. The [Supplier desk](https://sebby1770.github.io/automated-data-scraper-bot/suppliers.html) still compares individual products. Its **Plan a basket** button opens the planner with the loaded quotes, review date, age limit and selected quantity. If you shortlisted products, those SKUs form the initial basket. Edits in the planner stay separate from the desk.
+
+### Try the example
+
+The synthetic basket requests eight outdoor products in AUD on 15 June 2026. Each supplier has one fixed delivery fee. Select a supplier limit to see how the assignments change.
+
+| Maximum suppliers | Suppliers used | Delivered cost | Saving against current |
+| ---: | ---: | ---: | ---: |
+| 1 | 1 | A$6,225.50 | A$0.00 |
+| 2 | 2 | A$5,681.00 | A$544.50 |
+| 3 | 3 | A$5,360.50 | A$865.00 |
+| 4 | 3 | A$5,360.50 | A$865.00 |
+
+With three suppliers, the estimate includes A$5,245.50 of goods and A$115 of delivery. A fourth supplier provides no further saving. Select a supplier in **Order split** to filter the lines. Open a product to inspect quotes, pack rounding, allocated delivery and current costs. A particular line can cost more when grouping products lowers the total.
+
+### Plan your own order
+
+1. Use **Load quotes** and follow the [supplier file format](#load-quotes). Choose one currency. Local files start at one unit per product, a 14-day maximum quote age and today’s UTC date. Check the review date before relying on a saved export.
+2. Set units on each line or choose **Load demand or plan** to preview a CSV or flat JSON export with `SKU` and `Quantity`. Use whole numbers from 0 to 10,000. Zero omits a product. A demand import replaces the entire quantity list, including zeroing omitted products. Blank, unknown and repeated SKUs cause an error.
+3. Open **Edit rules & fees**. Leave a fee blank to keep each quoted line cost. Enter one fixed amount to replace line freight for a supplier. Zero explicitly confirms free delivery. The fee applies once when that supplier is used in the current or proposed basket. Enter prices on a consistent tax basis. Supply a fixed fee only if the supplier has confirmed it for the basket.
+4. Inspect **Held** and any unavailable supplier limits. The planner assigns an entire SKU to one supplier. A valid current quote alone can fill a product. A missing, ambiguous or invalid current quote puts it on hold. Held products stay outside both cost totals and block order drafts. An infeasible supplier limit yields no proposed cost.
+5. **Save & export** offers a reusable plan, a full CSV review or an aggregate JSON summary. The saved plan contains SKU overrides, supplier fees and settings. Reload the quotes separately before applying it. The summary uses integer minor units and omits product and supplier names. Plan, review and order files can contain private details. Save downloads before clearing, closing the embedded planner or leaving the page.
+6. **Prepare orders** builds estimates for all planned products, including those kept with their current supplier. Enter a source and separate order number for each supplier. Preview each file in the [private Outcomes workspace](#record-a-purchase). Invoice and case fields are blank. No order is placed.
+
+Currency views have independent quantities and up to 30 undo steps in memory. The planner supports up to 10 distinct suppliers per currency, including suppliers on omitted rows. Use consistent supplier names and capitalisation. The planner checks up to 2,000 quote rows and 512 KiB per input file.
+
+### Calculation and audit
+
+The planner tests eligible assignments using dynamic programming. For each product it keeps the lowest cost for each set of suppliers used so far. Adding the next product charges a supplier’s shared fee only when that supplier first enters the set. Ties favour fewer switches, then fewer suppliers. The result is the lowest cost within the stated constraints. It assumes independent product lines, whole packs, and either per-line freight or a fixed fee per supplier. It does not model volume discounts, shipping thresholds or split fulfilment of one SKU.
+
+To reconcile totals, shared delivery is allocated across a supplier’s products in proportion to goods cost. A zero-value order splits delivery equally. Remaining cents go to the largest fractional remainders, with SKU as the tiebreaker. The CSV and ledger drafts use the same allocation.
+
+### Offline basket replay
+
+The repository includes [quotes](docs/assets/supplier-offers.csv), a [saved plan](docs/assets/basket-plan.json) and [demand](docs/assets/basket-demand.csv). With dependencies installed, run from the project root.
+
+```bash
+npm run --silent basket -- --plan docs/assets/basket-plan.json \
+  --demand docs/assets/basket-demand.csv --json docs/assets/supplier-offers.csv
+```
+
+Omit `--demand` to use the saved quantities. Pass `--mapping columns.json` for custom quote headers. Without `--json` the command prints a text summary. Exit 0 indicates a complete plan, 1 indicates held products or no feasible order, and 2 indicates invalid input. No live data, credentials or service access are required.
 
 ## Supplier desk
 

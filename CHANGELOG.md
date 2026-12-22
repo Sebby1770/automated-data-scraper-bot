@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+- Plan a mixed basket with per-product demand, fixed supplier freight and a supplier limit. Compare complete assignments, inspect allocated costs and export estimates for the Outcomes ledger.
+- Save and replay version 1 plans locally with the `basket` command. Open a Supplier Desk shortlist in the planner without sending the quote data to a server.
+- Pin the HTML parser dependency `parse5` to 8.1.1 and update its nested `entities` dependency.
+
 - Rank saved supplier quotes by delivered cost in the browser and with the offline `suppliers` command. Reuse column mappings, inspect exclusions and compare scenarios by currency.
 - Shortlist eligible switches and download estimated purchase lines for preview in the private Outcomes ledger.
 - Inspect individual records against the last accepted run and preview the impact of a corrected export on later decisions in Quality Gates.

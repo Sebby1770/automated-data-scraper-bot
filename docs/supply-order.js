@@ -26,7 +26,12 @@ function previewLine(line, currency) {
   return item;
 }
 
-export function setupOrder() {
+export function setupOrder({
+  groupLines = orderBuckets,
+  getLines = draftLines,
+  prepareFiles = draftFiles,
+  describe,
+} = {}) {
   const modal = get("dialog");
   // Only fixed interface content lives in this template. User values are
   // inserted as text nodes, including product titles and supplier names.
@@ -101,7 +106,7 @@ export function setupOrder() {
       return;
     }
     try {
-      files = draftFiles(lines, source, order);
+      files = prepareFiles(lines, source, order);
       if (files.length > 1) {
         get("parts").hidden = false;
         get("part").replaceChildren(
@@ -131,17 +136,19 @@ export function setupOrder() {
     get("source").value = get("number").value = "";
     get("lines").replaceChildren();
     try {
-      lines = draftLines(bucket, quantity, sample);
+      lines = getLines(bucket, quantity, sample);
       for (const field of ["baseline", "planned", "saving"]) {
         const total = lines.reduce((sum, line) => sum + line[field], 0);
         set(field, formatMoney(total, bucket.currency));
       }
       set(
         "count",
-        count(lines.length) +
-          " · " +
-          quantity +
-          (quantity === 1 ? " unit requested per line" : " units requested per line"),
+        describe
+          ? describe(lines)
+          : count(lines.length) +
+              " · " +
+              quantity +
+              (quantity === 1 ? " unit requested per line" : " units requested per line"),
       );
       get("lines").replaceChildren(...lines.map((line) => previewLine(line, bucket.currency)));
       get("lines").scrollTop = 0;
@@ -184,7 +191,7 @@ export function setupOrder() {
         "This local export creates an estimate. No order is placed.",
     );
     try {
-      buckets = orderBuckets(groups);
+      buckets = groupLines(groups, units, isSample);
       if (!buckets.length) throw new Error("Select at least one eligible switch.");
       get("supplier").replaceChildren(
         ...buckets.map(

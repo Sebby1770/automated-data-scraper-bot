@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <meta name="theme-color" content="#131715" />
+    <meta
+      name="description"
+      content="Compare complete supplier orders with different quantities, whole packs, shared freight and a limit on supplier count."
+    />
+    <title>Basket planner · Scraper Bot</title>
+    <link rel="canonical" href="https://sebby1770.github.io/automated-data-scraper-bot/basket.html" />
+    <link rel="icon" href="./assets/mark.png" />
+    <link rel="stylesheet" href="./site.css?v=gates" />
+    <link rel="stylesheet" href="./basket.css" />
+    <link rel="stylesheet" href="./supply-import.css" />
+    <link rel="stylesheet" href="./supply-order.css" />
+    <script type="module" src="./basket.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#lines">Skip to basket lines</a>
+    <header class="top">
+      <div class="nav wrap">
+        <a class="brand" href="./"
+          ><img src="./assets/mark.png" width="34" height="34" alt="" />Scraper Bot</a
+        >
+        <nav aria-label="Main navigation">
+          <a href="./#watch-desk">Watch desk</a>
+          <a href="./gates.html">Quality gates</a>
+          <a href="./suppliers.html">Suppliers</a>
+          <a href="./basket.html" aria-current="page">Planner</a>
+          <a class="repo" href="https://github.com/Sebby1770/automated-data-scraper-bot">GitHub</a>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <section class="planner" aria-labelledby="page-title">
+        <div class="wrap">
+          <div class="intro-row">
+            <div>
+              <p class="eyebrow">
+                <span class="signal-light"></span><span id="origin">Buying desk / Sample quotes</span>
+              </p>
+              <h1 id="page-title">Basket <em>planner.</em></h1>
+            </div>
+            <p>
+              Buy the quantities you need. Find the lowest total across suppliers, including whole packs and
+              delivery.
+            </p>
+            <div class="load">
+              <button class="button primary" id="load-supply" disabled>
+                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M12 16V3m-6 6 6-6 6 6M4 15v6h16v-6"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  />
+                </svg>
+                Load quotes
+              </button>
+              <button class="link" id="clear-file" hidden>Clear local data</button>
+            </div>
+          </div>
+          <noscript>Enable JavaScript to plan a basket.</noscript>
+          <p id="loading" role="status">Loading sample basket…</p>
+          <div id="board" hidden tabindex="-1">
+            <section class="summary-box" aria-labelledby="result-title">
+              <div class="pair">
+                <h2 id="result-title">Delivered cost</h2>
+                <select id="currency" aria-label="Basket currency"></select>
+              </div>
+              <div class="amount" id="proposed"></div>
+              <div id="saving"></div>
+              <dl class="receipt">
+                <div>
+                  <dt>Current suppliers</dt>
+                  <dd id="baseline"></dd>
+                </div>
+                <div>
+                  <dt>Planned goods</dt>
+                  <dd id="goods"></dd>
+                </div>
+                <div>
+                  <dt>Planned delivery</dt>
+                  <dd id="shipping"></dd>
+                </div>
+              </dl>
+              <div class="pair">
+                <button id="terms" class="button outline-dark">Edit rules &amp; fees</button>
+                <a class="link" href="#lines">Edit units ↓</a>
+              </div>
+              <p id="rule-summary"></p>
+            </section>
+            <section class="allocation" aria-labelledby="allocation-title">
+              <div class="pair">
+                <h2 id="allocation-title">Order split</h2>
+                <span id="allocation-count" class="mono"></span>
+              </div>
+              <div id="flow"></div>
+              <p id="flow-help"></p>
+            </section>
+            <div class="cap-strip">
+              <div class="cap-heading">
+                <h2>Supplier limit</h2>
+                <p>Compare the same basket.</p>
+              </div>
+              <div id="caps" role="group" aria-label="Maximum suppliers and delivered cost"></div>
+            </div>
+          </div>
+          <div id="planner-warning" role="status"></div>
+          <span id="totals-live" class="sr-only" role="status"></span>
+        </div>
+      </section>
+      <section class="wrap lines" hidden id="lines" aria-labelledby="line-title" tabindex="-1">
+        <div class="pair line-head">
+          <h2 id="line-title">Basket lines<span class="period">.</span></h2>
+          <div class="actions">
+            <button class="button outline" id="import-plan">Load demand or plan</button>
+            <button class="button outline" id="save">Save &amp; export ↓</button>
+            <button class="button solid" id="draft">Prepare orders →</button>
+          </div>
+        </div>
+        <div class="pair notes">
+          <p id="line-caption"></p>
+          <div class="actions">
+            <button id="undo" class="link">↶ Undo</button><button id="redo" class="link">↷ Redo</button
+            ><button id="reset" class="link">Reset basket</button>
+          </div>
+        </div>
+        <p id="line-error" role="alert"></p>
+        <div class="line-card">
+          <div class="pair line-tools">
+            <div class="actions" id="views" role="group" aria-label="Filter products">
+              <button data-kind="all">All <b></b></button
+              ><button data-kind="ordered">In basket <b></b></button>
+              <button data-kind="switch">Switched <b></b></button
+              ><button data-kind="held">Held <b></b></button>
+              <button data-kind="excluded">Omitted <b></b></button>
+            </div>
+            <input
+              id="search"
+              aria-label="Search items and suppliers"
+              type="search"
+              autocomplete="off"
+              placeholder="Product, SKU or supplier"
+              spellcheck="false"
+            />
+          </div>
+          <div class="pair filter" id="filter" hidden>
+            <b id="filter-name"></b><button class="link" id="clear-filter">Show all suppliers ×</button>
+          </div>
+          <div class="labels mono" aria-hidden="true">
+            <span>Product</span><span>Units</span><span>Supplier</span><span>Delivered</span
+            ><span>Saving</span><span></span>
+          </div>
+          <div id="products"></div>
+          <div class="pair pages">
+            <p id="line-count" role="status"></p>
+            <div class="actions">
+              <button aria-label="Previous products" class="small-button" id="prev">←</button>
+              <button aria-label="Next products" class="small-button" id="next">→</button>
+            </div>
+          </div>
+        </div>
+        <p class="fine">
+          Set units to zero to omit a product. Open a row to check the pack calculation, allocated freight and
+          reasons for excluding quotes.
+        </p>
+      </section>
+      <section class="wrap guide" aria-labelledby="guide-title">
+        <div>
+          <h2 id="guide-title">How it works<span class="period">.</span></h2>
+          <p>Try the same inputs offline.</p>
+          <div class="actions">
+            <a href="./assets/supplier-offers.csv" download>Quotes CSV ↓</a
+            ><a href="./assets/basket-demand.csv" download>Demand CSV ↓</a
+            ><a href="./assets/basket-plan.json" download>Plan JSON ↓</a>
+          </div>
+        </div>
+        <div>
+          <details>
+            <summary>How does the planner choose suppliers?</summary>
+            <p>
+              It tests combinations of eligible suppliers and assigns each product to one supplier. Only
+              complete packs qualify. Stock must cover those packs, and product code, variant and currency
+              must match. An equal cost favours fewer switches, then fewer suppliers. The limit is a maximum.
+              A supplier can fill several lines.
+            </p>
+            <p>
+              One currency is planned at a time. A valid current quote can cover a product with no competing
+              offers. A missing or invalid current quote puts the line on hold. Held lines are excluded from
+              both totals and block order files.
+            </p>
+          </details>
+          <details>
+            <summary>How are shared fees counted?</summary>
+            <p>
+              Keep the freight on each quote or enter one delivery fee for a supplier. That single fee
+              replaces line freight whenever you use that supplier, including in the current basket. Use 0
+              only for confirmed free delivery.
+            </p>
+            <p>
+              The planner divides the fee across lines in proportion to their goods cost, assigning remaining
+              cents by largest remainder. A line can cost more on its own when that choice lowers the whole
+              basket cost.
+            </p>
+          </details>
+          <details>
+            <summary>What do I need to load?</summary>
+            <p>
+              Start with a Supplier Desk CSV or flat JSON file. Review the currency, date and fees. You can
+              set units manually or load a demand file with SKU and Quantity. Products omitted from that file
+              receive zero units. A saved plan reuses those quantities and rules against the quotes you load.
+            </p>
+          </details>
+          <details>
+            <summary>What leaves my browser?</summary>
+            <p>
+              Files are read locally. Clearing the basket data or leaving the page discards edits. The summary
+              excludes identities. Plan, review and order files can contain private supplier or product
+              details. Keep them private. No order is placed. Preview estimates in the private Outcomes
+              workspace before saving them.
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap foot">
+      <a href="./">Scraper Bot</a><a href="./suppliers.html">Supplier Desk ↗</a
+      ><a href="https://github.com/Sebby1770/automated-data-scraper-bot">GitHub ↗</a>
+    </footer>
+    <dialog class="box" id="rules" aria-labelledby="rule-title">
+      <div class="pair">
+        <h2 id="rule-title">Rules &amp; delivery</h2>
+        <button data-close class="link">Cancel</button>
+      </div>
+      <div class="rule-inputs">
+        <label>Review date<input id="as-of" type="date" min="0001-01-01" max="9999-12-31" required /></label>
+        <label>Max age in days<input id="age" type="number" min="0" max="365" required /></label>
+        <label>Supplier limit<select id="max-suppliers"></select></label>
+      </div>
+      <p>
+        Dates use UTC. Quotes are valid through the expiry day. Enter a fee to replace line delivery with one
+        shared charge per supplier. Leave it blank to use the quoted line costs.
+      </p>
+      <div id="fees"></div>
+      <div class="actions"><button class="link" id="use-lines">Use all quoted line costs</button></div>
+      <div id="rule-preview" role="status"></div>
+      <button class="button solid" id="apply-rules">Apply changes</button>
+    </dialog>
+    <dialog class="box" id="read" aria-labelledby="read-title">
+      <div class="pair">
+        <h2 id="read-title">Load a basket</h2>
+        <button data-close class="link">Cancel</button>
+      </div>
+      <label
+        >File type<select id="read-kind">
+          <option value="demand">Demand · CSV or JSON</option>
+          <option value="plan">Saved plan · JSON</option>
+        </select></label
+      >
+      <p id="read-tip"></p>
+      <label
+        >Choose file up to 512 KiB<input
+          id="read-file"
+          type="file"
+          accept=".csv,.json,text/csv,application/json"
+      /></label>
+      <div role="status" id="read-result"></div>
+      <button id="read-apply" disabled class="button solid">Apply to basket</button>
+    </dialog>
+    <dialog class="box" id="exports" aria-labelledby="export-title">
+      <div class="pair">
+        <h2 id="export-title">Save &amp; export</h2>
+        <button data-close class="link">Close</button>
+      </div>
+      <button id="save-plan" class="choice">
+        <b>Save plan · JSON ↓</b
+        ><span>Reuse your quantities, shipping rules, dates and supplier limit with another quote file.</span>
+      </button>
+      <button id="review-csv" class="choice">
+        <b>Full review · CSV ↓</b
+        ><span>Every product, decision and allocated cost. Contains private details.</span>
+      </button>
+      <button id="summary-json" class="choice">
+        <b>Summary · JSON ↓</b
+        ><span>Counts and costs in minor units, without product or supplier names.</span>
+      </button>
+      <p role="alert" id="export-error"></p>
+    </dialog>
+    <dialog class="box" id="detail" aria-labelledby="detail-title">
+      <div class="pair">
+        <h2 id="detail-title"></h2>
+        <button data-close class="link">Close</button>
+      </div>
+      <p id="detail-info"></p>
+      <div id="detail-costs"></div>
+      <h3>Supplier quotes</h3>
+      <div id="quotes"></div>
+      <button id="more" class="link">Show more quotes</button>
+    </dialog>
+    <dialog id="supply-import" aria-labelledby="import-title"></dialog>
+    <dialog id="order-dialog" aria-labelledby="order-title"></dialog>
+  </body>
+</html>

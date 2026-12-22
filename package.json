@@ -27,7 +27,8 @@
     "pilot": "tsx src/pilot.ts",
     "workspace": "tsx src/maintenance.ts",
     "smoke:browser": "node scripts/browser-smoke.cjs",
-    "smoke:public": "node scripts/public-smoke.cjs"
+    "smoke:public": "node scripts/public-smoke.cjs",
+    "basket": "node scripts/check-basket.mjs"
   },
   "bin": {
     "data-scraper-bot": "./dist/src/index.js"
@@ -62,6 +63,7 @@
     "vitest": "^4.1.7"
   },
   "overrides": {
-    "css-what": "8.1.0"
+    "css-what": "8.1.0",
+    "parse5": "8.1.1"
   }
 }
