@@ -1,6 +1,6 @@
 /* global TextEncoder */
 import { MAX_SNAPSHOT_BYTES, parseSnapshot } from "./snapshot-model.js";
-import { validateBasketSettings } from "./basket-model.js";
+import { validateBasketSettings } from "./basket-model.js?v=stress";
 
 // Demand replaces the whole list. A product absent from the file must never
 // inherit the desk's default quantity, even when the default changes later.
@@ -41,9 +41,12 @@ function checkSize(text) {
 // The saved file contains identifiers and agreed delivery overrides only.
 // Whitelist the fields explicitly so UI state or quote data cannot leak.
 export function writePlan(settings) {
-  const { asOf, currency, quantity, maxAge, limit, quantities, fees } = validateBasketSettings(settings);
+  const { asOf, currency, quantity, maxAge, limit, quantities, fees, unavailable } =
+    validateBasketSettings(settings);
   const plan = {
-    version: 1,
+    // Older readers must reject a constrained plan rather than silently
+    // recommending a supplier the buyer has ruled out.
+    version: unavailable ? 2 : 1,
     settings: {
       asOf,
       currency,
@@ -52,6 +55,7 @@ export function writePlan(settings) {
       limit,
       quantities: quantities.map(({ sku, quantity }) => ({ sku, quantity })),
       fees: fees.map(({ supplier, amount }) => ({ supplier, amount })),
+      ...(unavailable ? { unavailable } : {}),
     },
   };
   const text = JSON.stringify(plan, null, 2) + "\n";
@@ -90,12 +94,14 @@ export function readPlan(text) {
   } catch {
     throw new Error("Check the JSON syntax in the basket plan.");
   }
-  if (!exactKeys(plan, ["version", "settings"]) || plan.version !== 1)
-    throw new Error("Choose a version 1 basket plan with settings.");
+  if (!exactKeys(plan, ["version", "settings"]) || ![1, 2].includes(plan.version))
+    throw new Error("Choose a version 1 or 2 basket plan with settings.");
   const fields = ["asOf", "currency", "quantity", "maxAge", "limit", "quantities", "fees"];
+  if (plan.version === 2) fields.push("unavailable");
   const s = plan.settings;
   if (
     !exactKeys(s, fields) ||
+    (plan.version === 2 && !s.unavailable?.length) ||
     !Array.isArray(s.quantities) ||
     !s.quantities.every((q) => exactKeys(q, ["sku", "quantity"])) ||
     !Array.isArray(s.fees) ||

@@ -102,6 +102,8 @@ export function setupLines(update) {
           node("p", "", "Observed " + (q.observed || "—") + " · Expires " + (q.expires || "—")),
         );
         if (q.issues.length && item.quantity) card.append(node("p", "risk", q.issues.join(" ")));
+        if (settings.unavailable?.includes(q.supplier))
+          card.append(node("p", "risk", "Unavailable for new orders."));
         list.append(card);
       }
       position += quotes.length;

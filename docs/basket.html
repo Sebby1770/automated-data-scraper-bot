@@ -10,18 +10,20 @@
     <meta name="theme-color" content="#131715" />
     <meta
       name="description"
-      content="Compare complete supplier orders with different quantities, whole packs, shared freight and a limit on supplier count."
+      content="Plan mixed orders, compare suppliers and test how delays or unavailable suppliers affect your budget."
     />
     <title>Basket planner · Scraper Bot</title>
     <link rel="canonical" href="https://sebby1770.github.io/automated-data-scraper-bot/basket.html" />
     <link rel="icon" href="./assets/mark.png" />
     <link rel="stylesheet" href="./site.css?v=gates" />
     <link rel="stylesheet" href="./basket.css" />
+    <link rel="stylesheet" href="./stress.css" />
+    <link rel="stylesheet" href="./stress-print.css" media="print" />
     <link rel="stylesheet" href="./supply-import.css" />
     <link rel="stylesheet" href="./supply-order.css" />
-    <script type="module" src="./basket.js"></script>
+    <script type="module" src="./basket.js?v=stress"></script>
   </head>
-  <body>
+  <body id="plan">
     <a class="skip" href="#lines">Skip to basket lines</a>
     <header class="top">
       <div class="nav wrap">
@@ -32,7 +34,7 @@
           <a href="./#watch-desk">Watch desk</a>
           <a href="./gates.html">Quality gates</a>
           <a href="./suppliers.html">Suppliers</a>
-          <a href="./basket.html" aria-current="page">Planner</a>
+          <a href="#plan" aria-current="page">Planner</a>
           <a class="repo" href="https://github.com/Sebby1770/automated-data-scraper-bot">GitHub</a>
         </nav>
       </div>
@@ -47,7 +49,7 @@
               </p>
               <h1 id="page-title">Basket <em>planner.</em></h1>
             </div>
-            <p>
+            <p id="intro-copy">
               Buy the quantities you need. Find the lowest total across suppliers, including whole packs and
               delivery.
             </p>
@@ -68,6 +70,27 @@
           </div>
           <noscript>Enable JavaScript to plan a basket.</noscript>
           <p id="loading" role="status">Loading sample basket…</p>
+          <div class="pair mode-row" id="mode-row" hidden>
+            <div class="mode-buttons" role="group" aria-label="Planner view">
+              <button id="plan-view" aria-pressed="true" aria-controls="board lines">
+                <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M2 3h16v14H2zM2 8h16M8 8v9" />
+                </svg>
+                Basket
+              </button>
+              <button id="stress-view" aria-pressed="false" aria-controls="stress-board comparison">
+                <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M1 10h4l3-7 4 14 3-7h4" />
+                </svg>
+                Stress test
+              </button>
+            </div>
+            <div class="actions">
+              <span id="mode-note"></span>
+              <button id="restore-suppliers" class="link" hidden>Restore all</button>
+              <button id="undo-trial" class="link" hidden>Undo</button>
+            </div>
+          </div>
           <div id="board" hidden tabindex="-1">
             <section class="summary-box" aria-labelledby="result-title">
               <div class="pair">
@@ -114,6 +137,129 @@
           </div>
           <div id="planner-warning" role="status"></div>
           <span id="totals-live" class="sr-only" role="status"></span>
+          <div id="stress-board" hidden tabindex="-1">
+            <section class="outage-box" aria-labelledby="outage-title">
+              <div class="pair">
+                <h2 id="outage-title">Supplier outages</h2>
+                <span id="coverage"></span>
+              </div>
+              <p>See the impact of losing one supplier at a time.</p>
+              <div id="outages" role="group" aria-label="Single supplier outages"></div>
+              <div class="reserve">
+                <span id="reserve-text"></span>
+                <button id="use-reserve" class="link">Use as budget</button>
+              </div>
+              <button id="customize" class="button">
+                <svg width="19" height="19" viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M3 5h8m4 0h2M3 15h2m4 0h8" />
+                  <circle cx="13" cy="5" r="2" />
+                  <circle cx="7" cy="15" r="2" />
+                </svg>
+                Custom scenario
+              </button>
+            </section>
+            <section class="exposure" aria-labelledby="trial-title">
+              <div class="trial-figures">
+                <p id="trial-type" class="mono"></p>
+                <h2 id="trial-title"></h2>
+                <strong id="trial-total"></strong>
+                <p id="original-price"></p>
+                <div id="trial-delta"></div>
+                <p id="trial-impact"></p>
+                <a href="#comparison" class="link">Review products ↓</a>
+              </div>
+              <figure id="split-chart">
+                <div id="rings"></div>
+                <figcaption id="ring-key"></figcaption>
+              </figure>
+              <div class="trial-budget">
+                <label for="budget">Budget <span id="budget-code"></span></label>
+                <input
+                  id="budget"
+                  type="text"
+                  inputmode="decimal"
+                  placeholder="Optional"
+                  autocomplete="off"
+                  aria-describedby="budget-feedback"
+                />
+                <span id="budget-feedback" role="status"></span>
+              </div>
+            </section>
+            <section class="date-box" aria-labelledby="delay-title">
+              <div class="pair">
+                <h2 id="delay-title">Order date</h2>
+                <p id="window-hint"></p>
+              </div>
+              <div id="delay-days" role="group" aria-label="Test the original basket on a later date"></div>
+              <div class="pair date-notes">
+                <p>Each date tests the original basket on its own.</p>
+                <div class="date-key">
+                  <span>Complete</span><span>Over budget</span><span>Incomplete</span>
+                </div>
+              </div>
+            </section>
+            <span class="sr-only" id="trial-live" role="status"></span>
+          </div>
+        </div>
+      </section>
+      <section class="wrap lines" hidden id="comparison" aria-labelledby="compare-title" tabindex="-1">
+        <div class="pair line-head">
+          <h2 id="compare-title">Plan comparison<span class="period">.</span></h2>
+          <div class="actions">
+            <button class="button outline" id="trial-files">Export &amp; print ↓</button>
+            <button class="button solid" id="apply-trial">Use this plan →</button>
+          </div>
+        </div>
+        <p class="fine" id="compare-note"></p>
+        <div id="change-totals"></div>
+        <div class="line-card">
+          <div class="pair line-tools">
+            <div id="change-filters" class="actions" role="group" aria-label="Show products">
+              <button data-filter="all">All <b></b></button>
+              <button data-filter="moved">Reassigned <b></b></button>
+              <button data-filter="cost">Cost change <b></b></button>
+              <button data-filter="issue">Unassigned <b></b></button>
+            </div>
+            <input
+              id="find-change"
+              type="search"
+              placeholder="Product, SKU or supplier"
+              aria-label="Search comparison"
+              autocomplete="off"
+            />
+          </div>
+          <div class="change-labels mono" aria-hidden="true">
+            <span>Product</span><span>Original plan</span><span>Scenario</span><span>Change</span
+            ><span></span>
+          </div>
+          <div id="change-rows"></div>
+          <div class="pair pages">
+            <p id="change-count" role="status"></p>
+            <div class="actions">
+              <button class="small-button" id="change-prev" aria-label="Previous comparisons">←</button>
+              <button class="small-button" id="change-next" aria-label="Next comparisons">→</button>
+            </div>
+          </div>
+        </div>
+        <p class="fine">
+          Open a product for pack sizes, delivery shares and quote checks. Shared fees can change a line's
+          cost even when its supplier stays the same.
+        </p>
+        <div class="renewals">
+          <div class="pair line-head">
+            <div>
+              <h3>Quote renewals</h3>
+              <p id="renewal-note" class="fine"></p>
+            </div>
+            <button id="save-calendar" class="button outline">Download calendar ↓</button>
+          </div>
+          <div id="renewal-list"></div>
+          <button id="renewal-more" class="link">Show more dates</button>
+          <p class="fine">
+            The private calendar includes supplier and product details. Each event marks the last valid day of
+            an original quote, in UTC. A new file is needed if your basket changes.
+          </p>
+          <p id="calendar-error" role="alert"></p>
         </div>
       </section>
       <section class="wrap lines" hidden id="lines" aria-labelledby="line-title" tabindex="-1">
@@ -180,9 +326,26 @@
             <a href="./assets/supplier-offers.csv" download>Quotes CSV ↓</a
             ><a href="./assets/basket-demand.csv" download>Demand CSV ↓</a
             ><a href="./assets/basket-plan.json" download>Plan JSON ↓</a>
+            <a href="./assets/sample-comparison.pdf" download>Sample brief PDF ↓</a>
           </div>
         </div>
         <div>
+          <details>
+            <summary>What does the stress test check?</summary>
+            <p>
+              Select an outage to remove one supplier from new orders, or choose a date to recheck the
+              original basket. Custom scenario combines outages, dates and supplier limits. An unavailable
+              supplier's current quote still serves as a price reference. Its age and expiry still matter.
+            </p>
+            <p>
+              Only complete baskets get a total. The optional budget flags overruns and appears on stress
+              reports and printouts. The suggested budget covers each single outage on the original date.
+              Select <strong>Use this plan</strong> to apply a complete scenario to your basket.
+              <strong>Undo</strong> restores the previous rules. Calendar dates cover both current and
+              selected quotes in the original basket. The chart shows product counts, with the original basket
+              on the inside and the trial on the outside.
+            </p>
+          </details>
           <details>
             <summary>How does the planner choose suppliers?</summary>
             <p>
@@ -306,5 +469,55 @@
     </dialog>
     <dialog id="supply-import" aria-labelledby="import-title"></dialog>
     <dialog id="order-dialog" aria-labelledby="order-title"></dialog>
+    <dialog class="box" id="scenario" aria-labelledby="scenario-title">
+      <div class="pair">
+        <h2 id="scenario-title">Custom scenario</h2>
+        <button data-close class="link">Cancel</button>
+      </div>
+      <div class="scenario-fields">
+        <label
+          >Review date<input id="trial-date" type="date" min="0001-01-01" max="9999-12-31" required
+        /></label>
+        <label>Supplier limit<select id="trial-limit"></select></label>
+      </div>
+      <fieldset>
+        <legend>Unavailable for new orders</legend>
+        <div id="trial-vendors"></div>
+      </fieldset>
+      <p>
+        Tick every supplier to exclude. Current quotes still count as references. All other buying rules stay
+        the same.
+      </p>
+      <div id="trial-preview" role="status"></div>
+      <div class="pair">
+        <button class="link" id="trial-reset">Reset to original</button>
+        <button class="button solid" id="try-scenario">Compare →</button>
+      </div>
+    </dialog>
+    <dialog class="box" id="brief" aria-labelledby="brief-title">
+      <div class="pair">
+        <h2 id="brief-title">Export &amp; print</h2>
+        <button data-close class="link">Close</button>
+      </div>
+      <p>Printouts and standard tests include your budget if you entered one. Saved plans omit it.</p>
+      <button id="print-trial" class="choice">
+        <b>Print comparison / Save PDF</b>
+        <span>Original and selected scenario with every requested product. Contains private details.</span>
+      </button>
+      <button id="scenario-file" class="choice">
+        <b>Selected plan · JSON ↓</b>
+        <span>Private rules, unavailable suppliers and quantities. Reload with the original quotes.</span>
+      </button>
+      <button id="summary-stress" class="choice">
+        <b>Standard tests · JSON ↓</b>
+        <span>Original basket, individual outages and date checks. No product or supplier names.</span>
+      </button>
+      <button id="csv-stress" class="choice">
+        <b>Standard tests · CSV ↓</b>
+        <span>Same tests with supplier names and decimal costs. Keep this file private.</span>
+      </button>
+      <p role="alert" id="brief-error"></p>
+    </dialog>
+    <article id="print-brief" hidden></article>
   </body>
 </html>

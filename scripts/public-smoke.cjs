@@ -409,6 +409,11 @@ async function exerciseSuppliers(page) {
   assert.equal(await planner.locator("#proposed").textContent(), "A$3,035.00");
   await planner.locator("#item-0").fill("5");
   await planner.locator("#item-0").press("Enter");
+  await planner.locator("#stress-view").click();
+  assert.match(await planner.locator("#change-rows").textContent(), /Private tent/);
+  assert.equal(await planner.locator("[data-test-product]").count(), 0);
+  await planner.locator("#plan-view").click();
+  assert.equal(await planner.locator("#item-0").inputValue(), "5");
   await click("#close-basket");
   await page.locator("#basket-window iframe").waitFor({state:"detached"});
   assert.equal(await page.locator("#units").inputValue(),"10");
@@ -435,6 +440,8 @@ async function exercise(page, root) {
   await page.locator(".replay-link").waitFor();
   await audit(page, "watch desk");
   await require("./basket-smoke.cjs")(page, audit);
+  await page.goto(root.href);
+  await require("./stress-smoke.cjs")(page, audit);
   await page.goto(root.href);
   await exerciseSuppliers(page);
   await page.goto(root.href);

@@ -1,7 +1,7 @@
 import { calculateOutcome } from "./landed-cost.js";
 import { csvCell } from "./watch-model.js";
 import { draftFiles } from "./supply-draft.js";
-import { validateBasketSettings } from "./basket-model.js";
+import { validateBasketSettings } from "./basket-model.js?v=stress";
 
 function totals(value) {
   if (!value) return null;
@@ -13,7 +13,7 @@ function totals(value) {
 // names and SKU codes, so never copy a complete input or order into JSON.
 export function basketReport(result, settings) {
   const { items, ignored, base, plan, saving, frontier } = result;
-  const { asOf, maxAge, currency, quantity, limit } = validateBasketSettings(settings);
+  const { asOf, maxAge, currency, quantity, limit, unavailable } = validateBasketSettings(settings);
   const count = (code) => items.filter((item) => item.status === code).length;
   const excluded = count("excluded");
   return {
@@ -24,6 +24,7 @@ export function basketReport(result, settings) {
     currency,
     quantity,
     limit,
+    ...(unavailable ? { unavailable: unavailable.length } : {}),
     requested: items.length - excluded,
     held: count("held"),
     excluded,
@@ -221,6 +222,7 @@ export function basketOrders(result, settings, sample = false) {
     });
     check(
       current.role === "current" &&
+        !rules.unavailable?.includes(chosen.supplier) &&
         (item.status === "keep" ? chosen.row === current.row : chosen.role === "offer") &&
         current.sku === sku &&
         current.variant === variant &&

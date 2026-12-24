@@ -32,12 +32,18 @@ export function validateBasketSettings(settings) {
     quantities = [],
     fees = [],
     limit = MAX_SUPPLIERS,
+    unavailable = [],
   } = settings ?? {};
   validateSupplyRules({ asOf, maxAge, quantity });
   const code = clean(currency).toUpperCase();
   if (!currencies.has(code)) throw new Error("Choose AUD, GBP, EUR or USD.");
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_SUPPLIERS)
     throw new Error("Choose a supplier limit from 1 to 10.");
+  if (!Array.isArray(unavailable) || unavailable.length > MAX_SUPPLIERS)
+    throw new Error("Supply a list of up to 10 unavailable suppliers.");
+  const names = Array.from(unavailable, clean);
+  if (names.includes("") || new Set(names).size !== names.length)
+    throw new Error("Use a unique, nonblank name for each unavailable supplier.");
   return {
     asOf,
     maxAge,
@@ -46,6 +52,7 @@ export function validateBasketSettings(settings) {
     limit,
     quantities: overrides(quantities, "sku", "quantity", MAX_SNAPSHOT_ROWS, 10000),
     fees: overrides(fees, "supplier", "amount", MAX_SUPPLIERS, MAX_BASKET_FEE),
+    ...(names.length ? { unavailable: names } : {}),
   };
 }
 
@@ -77,9 +84,12 @@ function better(cost, changes, incumbent) {
 // One bit per supplier. For a given used set, later purchases have the same
 // remaining fixed charges no matter which earlier lines incurred them. Keep
 // only the cheapest prefix for each set, preferring fewer switches on ties.
-function optimize(active, suppliers, fees, limit) {
-  const bits = new Map(suppliers.map((name, i) => [name, 1 << i]));
-  const width = 1 << suppliers.length;
+function optimize(active, suppliers, fees, limit, unavailable) {
+  // Keep the full cap curve and original quote rows for comparison. Only
+  // suppliers who can take an order need bits in the assignment table.
+  const available = suppliers.filter((name) => !unavailable.has(name));
+  const bits = new Map(available.map((name, i) => [name, 1 << i]));
+  const width = 1 << available.length;
   const previous = new Uint16Array(width * active.length);
   const picks = new Uint16Array(width * active.length);
   let states = new Map([[0, { total: 0, changes: 0 }]]);
@@ -92,7 +102,7 @@ function optimize(active, suppliers, fees, limit) {
         bit: bits.get(line.supplier),
         fee: fees.get(line.supplier) ?? 0,
       }))
-      .filter(({ line }) => !line.issues.length)
+      .filter(({ line, bit }) => bit !== undefined && !line.issues.length)
       .sort((a, b) => a.line.row - b.line.row);
     for (const [mask, state] of states) {
       for (const { line, index, bit, fee } of choices) {
@@ -106,6 +116,7 @@ function optimize(active, suppliers, fees, limit) {
       }
     }
     states = next;
+    if (!states.size) break;
   }
 
   // First find the best assignment for each exact supplier count. Carry
@@ -177,9 +188,14 @@ export function planBasket(rows, settings) {
     throw new Error("Choose a file with at most 10 suppliers in the selected currency.");
   if (rules.fees.some((o) => !suppliers.includes(o.supplier)))
     throw new Error("A fee override does not match a supplier in this basket.");
+  const unavailable = new Set(rules.unavailable);
+  for (const name of unavailable)
+    if (!suppliers.includes(name)) throw new Error("An unavailable supplier does not match this basket.");
   const active = items.filter((item) => item.status === "unplanned");
+  // Unavailability affects new orders only. Retain the full current basket
+  // as the reference even when a current supplier cannot take a new order.
   const base = active.length ? totalFor(active, "current", fees) : null;
-  const { frontier, plan } = optimize(active, suppliers, fees, limit);
+  const { frontier, plan } = optimize(active, suppliers, fees, limit, unavailable);
   return {
     items,
     suppliers,

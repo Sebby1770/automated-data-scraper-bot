@@ -2,12 +2,13 @@
 import { parseSnapshot } from "./snapshot-model.js";
 import { mapSupply } from "./supply-mapping.js";
 import { setupSupplyImport } from "./supply-import.js";
-import { planBasket, validateBasketSettings } from "./basket-model.js";
-import { readPlan } from "./basket-input.js";
-import { allocatedLines, basketReport } from "./basket-export.js";
-import { setupDialogs } from "./basket-dialogs.js";
-import { showForecast } from "./basket-flow.js";
-import { setupLines } from "./basket-lines.js";
+import { planBasket, validateBasketSettings } from "./basket-model.js?v=stress";
+import { readPlan } from "./basket-input.js?v=stress";
+import { allocatedLines, basketReport } from "./basket-export.js?v=stress";
+import { setupDialogs } from "./basket-dialogs.js?v=stress";
+import { showForecast } from "./basket-flow.js?v=stress";
+import { setupLines } from "./basket-lines.js?v=stress";
+import { setupStress } from "./stress-view.js";
 
 const el = (id) => document.getElementById(id);
 const set = (id, value) => {
@@ -39,7 +40,6 @@ function show(next, clear = false) {
   el("undo").disabled = !undo.length;
   el("redo").disabled = !redo.length;
   el("currency").value = currency;
-  el("board").hidden = el("lines").hidden = false;
   showForecast(state, {
     filter: lines.filter,
     details: lines.details,
@@ -49,6 +49,7 @@ function show(next, clear = false) {
     },
   });
   lines.show(state, clear);
+  renderMode();
 }
 
 function commit(next, clear = false) {
@@ -72,6 +73,64 @@ function update(settings) {
 }
 const lines = setupLines(update);
 setupDialogs({ current: () => state, preview: (settings) => evaluate(settings), commit });
+const stress = setupStress((settings) => {
+  const next = evaluate(settings);
+  if (!next.result.plan || next.report.held) throw new Error("Only complete plans can be applied.");
+  changeMode(false, next);
+});
+const intro = el("intro-copy").textContent;
+const stressHash = () => ["#stress", "#comparison"].includes(window.location.hash);
+let testing = stressHash();
+
+function renderMode() {
+  el("mode-row").hidden = false;
+  el("plan-view").setAttribute("aria-pressed", String(!testing));
+  el("stress-view").setAttribute("aria-pressed", String(testing));
+  el("board").hidden = el("lines").hidden = el("planner-warning").hidden = testing;
+  el("stress-board").hidden = el("comparison").hidden = !testing;
+  const emphasis = document.createElement("em");
+  emphasis.textContent = testing ? "test." : "planner.";
+  el("page-title").replaceChildren(testing ? "Stress " : "Basket ", emphasis);
+  set(
+    "intro-copy",
+    testing ? "Can you still fill your basket if a supplier drops out or your order slips a week?" : intro,
+  );
+  document.title = (testing ? "Basket stress test" : "Basket planner") + " · Scraper Bot";
+  const skip = document.querySelector(".skip");
+  skip.href = testing ? "#comparison" : "#lines";
+  skip.textContent = testing ? "Skip to comparison" : "Skip to basket lines";
+  const { unavailable, asOf, currency } = state.settings;
+  const summary = testing ? currency + " · " + asOf + " · " + state.report.requested + " requested" : "";
+  set(
+    "mode-note",
+    [summary, unavailable && "Unavailable for orders — " + unavailable.join(", ")]
+      .filter(Boolean)
+      .join(" · "),
+  );
+  el("restore-suppliers").hidden = testing || !unavailable;
+  el("undo-trial").hidden = testing || el("undo").disabled;
+  stress.show(testing ? state : null, source.rows);
+}
+
+function changeMode(active, next) {
+  testing = active;
+  window.history.replaceState(null, "", active ? "#stress" : "#plan");
+  if (next) commit(next, true);
+  else renderMode();
+  el(active ? "stress-view" : "plan-view").focus({ preventScroll: true });
+  window.scrollTo({ top: 0, behavior: "instant" });
+}
+el("plan-view").onclick = () => testing && changeMode(false);
+el("stress-view").onclick = () => !testing && changeMode(true);
+el("restore-suppliers").onclick = () => update({ ...state.settings, unavailable: [] });
+el("undo-trial").onclick = () => el("undo").click();
+window.addEventListener("hashchange", () => {
+  const active = stressHash();
+  if (state && active !== testing) {
+    testing = active;
+    renderMode();
+  }
+});
 
 function initial(currency, data = source) {
   if (data.initial?.currency === currency) return data.initial;
@@ -104,6 +163,7 @@ function load(data) {
   const currency = data.currencies.includes(data.currency) ? data.currency : data.currencies[0];
   const next = evaluate(initial(currency, data), data);
   history.clear();
+  stress.clear();
   source = data;
   history.set(currency, { current: next.settings, undo: [], redo: [] });
   set("origin", (data.sample ? "Sample catalogue" : "Local quotes") + " / " + data.rows.length + " rows");
@@ -143,7 +203,7 @@ el("clear-file").addEventListener("click", () => {
 setupSupplyImport((rows) => {
   try {
     load({ rows, sample: false, date: new Date().toISOString().slice(0, 10), maxAge: 14, quantity: 1 });
-    el("board").focus();
+    el(testing ? "stress-board" : "board").focus();
   } catch (e) {
     set("loading", e.message);
   }

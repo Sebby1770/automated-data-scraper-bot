@@ -2,6 +2,8 @@
 
 [Visit the website and try the interactive watch desk](https://sebby1770.github.io/automated-data-scraper-bot/)
 
+[Stress test a basket](https://sebby1770.github.io/automated-data-scraper-bot/basket.html#stress) · [Sample comparison (PDF)](docs/assets/sample-comparison.pdf) · [Test an outage or delay](#stress-test-a-basket)
+
 [Plan a mixed basket](https://sebby1770.github.io/automated-data-scraper-bot/basket.html) · [Compare supplier limits](#basket-planner) · [Replay a saved basket offline](#offline-basket-replay)
 
 [Investigate held runs in Quality Gates](https://sebby1770.github.io/automated-data-scraper-bot/gates.html) · [Replay offline](#replay-offline) · [Configure live checks](#configure-a-source)
@@ -187,6 +189,29 @@ The planner tests eligible assignments using dynamic programming. For each produ
 
 To reconcile totals, shared delivery is allocated across a supplier’s products in proportion to goods cost. A zero-value order splits delivery equally. Remaining cents go to the largest fractional remainders, with SKU as the tiebreaker. The CSV and ledger drafts use the same allocation.
 
+### Stress test a basket
+
+Open the [stress test](https://sebby1770.github.io/automated-data-scraper-bot/basket.html#stress) or choose **Stress test** in a basket you have already prepared. The original plan is the optimised order visible in **Basket**. All scenarios keep quantities, currency, freight rules and maximum quote age fixed.
+
+In the synthetic eight-product example, the original order costs A$5,360.50 on 15 June 2026. Each test removes one selected supplier and solves the entire order again.
+
+| Unavailable supplier | Products reassigned | Delivered cost | Increase |
+| --- | ---: | ---: | ---: |
+| Alpine Direct | 4 | A$5,580.00 | A$219.50 |
+| Coastal Trade | 2 | A$5,637.50 | A$277.00 |
+| Trailworks | 2 | A$5,460.50 | A$100.00 |
+
+Choose **Use as budget** to set the smallest amount that covers the original and all individual outages on the same date. The sample needs A$5,637.50. The suggestion disappears if any outage leaves the order incomplete. A budget flags overruns and never removes products. Test simultaneous outages separately in **Custom scenario**.
+
+1. Pick **Coastal Trade**. The inner ring shows original product counts and the outer ring shows the trial. Under **Plan comparison**, expand the lantern to check the new packs and delivery cost. The [sample brief](docs/assets/sample-comparison.pdf) shows all eight lines.
+2. Pick **22 June** in **Order date**. The bottle’s 7 June reference is past the 14-day age limit. Select **Unassigned** and expand the row. Every date checks the original basket independently using the supplied quotes. Prices and stock are held fixed. A future observation in the file becomes eligible on its observation date. Confirm prices and availability before ordering.
+3. Choose **Custom scenario** to combine a date, supplier limit and multiple unavailable suppliers. Tick suppliers to remove them from new orders. Their current quotes remain required as price references. **Reset to original** in the dialog clears trial edits. **Compare** previews changes without touching the original.
+4. Select **Use this plan** to apply a complete scenario. **Undo** restores the prior basket. **Restore all** makes all suppliers available while keeping the other settings. An order with an invalid reference, a product without an eligible supplier or an infeasible limit cannot be applied. No order is sent.
+
+**Quote renewals** groups the original basket’s valid current and chosen quotes by their last usable day, the earlier of expiry and observation plus maximum age. Dates are inclusive in UTC. **Download calendar** saves a private iCalendar file with one all-day event per date. It contains product and supplier names. Importing the file creates a static calendar snapshot. Replace it after changing the basket.
+
+**Export & print** offers a private comparison of all requested products even when the screen is filtered. The selected plan saves the rules and quantities for replay. Plans with unavailable suppliers use version 2 and require exact supplier names after trimming. Other plans retain version 1. Load quotes separately. Standard CSV and aggregate JSON reports cover the original, each single outage and up to 14 daily delays. CSV names each newly unavailable supplier. JSON omits supplier and product identifiers. Both reports and the printout include any entered budget. The budget stays out of saved plans. All browser calculations use local files in memory.
+
 ### Offline basket replay
 
 The repository includes [quotes](docs/assets/supplier-offers.csv), a [saved plan](docs/assets/basket-plan.json) and [demand](docs/assets/basket-demand.csv). With dependencies installed, run from the project root.
@@ -197,6 +222,15 @@ npm run --silent basket -- --plan docs/assets/basket-plan.json \
 ```
 
 Omit `--demand` to use the saved quantities. Pass `--mapping columns.json` for custom quote headers. Without `--json` the command prints a text summary. Exit 0 indicates a complete plan, 1 indicates held products or no feasible order, and 2 indicates invalid input. No live data, credentials or service access are required.
+
+Run the same outage and delay checks offline with an optional budget in the plan currency.
+
+```bash
+npm run --silent basket -- --stress --budget 5400.00 \
+  --plan docs/assets/basket-plan.json docs/assets/supplier-offers.csv
+```
+
+This example exits 0 because the original basket fits the budget. All three single outages exceed it. In stress mode, exit 1 means the **original** basket is incomplete or over budget. Hypothetical results do not affect the exit code. Exit 2 indicates invalid input. Add `--json` for the browser’s aggregate report, with money in integer minor units. An incomplete order has a null total, and cost changes are null unless both baskets are complete.
 
 ## Supplier desk
 

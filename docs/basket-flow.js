@@ -10,7 +10,7 @@ const node = (tag, cls, value = "") => {
   n.textContent = value;
   return n;
 };
-const colors = [
+export const colors = [
   "#d0fa70",
   "#82dfed",
   "#ffac71",
@@ -160,7 +160,9 @@ export function showForecast(state, { details, filter, cap }) {
         " Held lines are outside both totals. Resolve them before exporting orders.",
     );
   if (!base && !report.held) notes.push("No items in the basket. Add units to a product below.");
-  if (base && !plan)
+  if (base && !plan && !frontier.some((entry) => entry.total !== null))
+    notes.push("Some products have no available supplier. Restore suppliers or review your basket.");
+  else if (base && !plan)
     notes.push(
       "The selected supplier limit cannot fill this basket. Raise the limit or revise the quantities.",
     );

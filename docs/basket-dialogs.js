@@ -1,8 +1,8 @@
 /* global document, Option, TextDecoder, Blob, URL, setTimeout */
 import { parseMoney, formatMoney } from "./landed-cost.js";
-import { readPlan, writePlan, parseDemand } from "./basket-input.js";
+import { readPlan, writePlan, parseDemand } from "./basket-input.js?v=stress";
 import { MAX_SNAPSHOT_BYTES } from "./snapshot-model.js";
-import { basketCsv, basketOrders, orderFiles } from "./basket-export.js";
+import { basketCsv, basketOrders, orderFiles } from "./basket-export.js?v=stress";
 import { setupOrder } from "./supply-order.js?v=basket";
 
 const el = (id) => document.getElementById(id);
@@ -32,11 +32,13 @@ export function setupDialogs({ current, preview, commit }) {
     try {
       pending = preview(build());
       const { report: r, settings: s } = pending;
-      const amount = r.plan
-        ? formatMoney(r.plan.total, s.currency) + " delivered"
-        : r.requested
-          ? "No complete plan"
-          : "Empty basket";
+      const amount = r.held
+        ? "Incomplete basket"
+        : r.plan
+          ? formatMoney(r.plan.total, s.currency) + " delivered"
+          : r.requested
+            ? "No complete plan"
+            : "Empty basket";
       result.textContent =
         amount +
         " · " +
@@ -47,7 +49,8 @@ export function setupDialogs({ current, preview, commit }) {
         r.excluded +
         " omitted · " +
         r.switched +
-        " switches";
+        " switches" +
+        (s.unavailable ? " · Unavailable for new orders — " + s.unavailable.join(", ") : "");
     } catch (error) {
       result.textContent = error.message;
     }
@@ -124,7 +127,7 @@ export function setupDialogs({ current, preview, commit }) {
       "read-tip",
       el("read-kind").value === "demand"
         ? "Use SKU and Quantity columns. Products missing from the file will receive zero units. Your delivery rules stay in place."
-        : "Apply the saved quantities, currency, delivery fees and buying rules to your current quotes.",
+        : "Apply the saved quantities, currency, delivery fees, supplier availability and buying rules to your current quotes.",
     );
   }
   el("import-plan").addEventListener("click", () => {
