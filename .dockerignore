@@ -2,6 +2,10 @@
 **
 !package.json
 !package-lock.json
+!compat/
+!compat/domutils/
+!compat/domutils/package.json
+!compat/domutils/index.js
 !tsconfig.json
 !vite.config.ts
 !index.html

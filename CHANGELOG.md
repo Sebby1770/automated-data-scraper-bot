@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 - Stress test the basket against individual supplier outages, combined exclusions, changing limits and later order dates. Compare product assignments and costs, set a budget and apply a complete backup plan with undo.
 - Export a printable comparison, a quote renewal calendar, a private CSV and an aggregate JSON report. Replay scenarios offline with `basket --stress`. Saved plans with unavailable suppliers use version 2. Version 1 plans remain supported.
+- Use `domutils` 4.1.2 for HTML traversal and keep the node type checks expected by Cheerio through a small compatibility module.
 - Plan a mixed basket with per-product demand, fixed supplier freight and a supplier limit. Compare complete assignments, inspect allocated costs and export estimates for the Outcomes ledger.
 - Save and replay version 1 plans locally with the `basket` command. Open a Supplier Desk shortlist in the planner without sending the quote data to a server.
 - Pin the HTML parser dependency `parse5` to 8.1.1 and update its nested `entities` dependency.
